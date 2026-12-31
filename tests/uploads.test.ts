@@ -1,6 +1,6 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import app from '../backend/src/index';
-import { MAX_UPLOAD_BYTES, uploadResponseSchema } from '../shared/src';
+import { MAX_UPLOAD_BYTES, UPLOAD_GRACE_SECONDS, uploadResponseSchema } from '../shared/src';
 import { filled, ftyp, JPEG, PNG, text, WEBP } from './helpers/bytes';
 import { createTestDb } from './helpers/d1';
 import { createTestR2 } from './helpers/r2';
@@ -8,7 +8,7 @@ import { createTestR2 } from './helpers/r2';
 function setup() {
   const db = createTestDb();
   const r2 = createTestR2();
-  const env = { DB: db, STORAGE: r2.bucket, ENVIRONMENT: 'local' };
+  const env = { DB: db, STORAGE: r2.bucket, ENVIRONMENT: 'local', MEDIA_SIGNING_SECRET: 'test-secret' };
 
   const send = (body: BodyInit, headers: Record<string, string> = {}) =>
     app.request('/api/uploads', { method: 'POST', body, headers }, env);
@@ -28,7 +28,10 @@ function setup() {
 
 const errorCode = async (response: Response) => ((await response.json()) as { error: { code: string } }).error.code;
 
-afterEach(() => vi.restoreAllMocks());
+afterEach(() => {
+  vi.useRealTimers();
+  vi.restoreAllMocks();
+});
 
 describe('POST /api/uploads', () => {
   it.each([
@@ -115,5 +118,37 @@ describe('POST /api/uploads', () => {
     expect(await errorCode(response)).toBe('INTERNAL');
     expect(r2.objects.size).toBe(deleteFails ? 1 : 0);
     expect(log.mock.calls.at(-1)?.[0]).toEqual(new Error('D1 insert failed'));
+  });
+
+  it('returns a signed link to the thumbnail that lasts as long as the upload', async () => {
+    vi.useFakeTimers({ toFake: ['Date'] });
+    const { env, upload, rows } = setup();
+    const { uploadedAt, previewPath } = uploadResponseSchema.parse(
+      await (await upload('order_thumb', filled(JPEG, 64))).json(),
+    );
+    expect(await rows()).toMatchObject([{ created_at: uploadedAt }]);
+    expect(previewPath).toMatch(/^\/api\/media\/private\//);
+
+    const open = () => app.request(previewPath!, {}, env);
+    expect((await open()).status).toBe(200);
+    vi.setSystemTime((uploadedAt + UPLOAD_GRACE_SECONDS) * 1000);
+    expect((await open()).status).toBe(401);
+  });
+
+  it.each(['order_raw', 'order_display'])('returns no link for %s', async (purpose) => {
+    const { upload } = setup();
+    expect(await (await upload(purpose, filled(JPEG, 64))).json()).toMatchObject({ previewPath: null });
+  });
+
+  it('keeps the upload when links cannot be signed', async () => {
+    const { env, upload, rows } = setup();
+    env.MEDIA_SIGNING_SECRET = '';
+    const log = vi.spyOn(console, 'error').mockImplementation(() => {});
+    const response = await upload('order_thumb', filled(JPEG, 64));
+
+    expect(response.status).toBe(201);
+    expect(await response.json()).toMatchObject({ previewPath: null });
+    expect(await rows()).toHaveLength(1);
+    expect(log).toHaveBeenCalled();
   });
 });

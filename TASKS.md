@@ -31,13 +31,19 @@
 - [ ] פענוח קובץ `.heic` אמיתי מאייפון (ממתין לקובץ לדוגמה).
 
 ## Phase 3 — מסכי לקוח, עגלה ו-`ConfirmDialog` (RTL + נגישות)
-- [ ] עיצוב Design Tokens מונוכרומטיים, `Heebo`/`Assistant`, `dir="rtl"` ו-Logical Properties בלבד.
-- [ ] בניית רכיב משותף `ConfirmDialog` (נגיש, Escape/focus trap, ללא `window.confirm`).
-- [ ] בניית `/` (Hero, קרוסלה, איך זה עובד, FAQ), `/gallery`, `/order` (כולל בחירה ידנית של מספר דמויות `1..maxFiguresPerImage` מה-config, הערת חיתוך ופרטיות), `/cart` Drawer (`ConfirmDialog` בהסרה + Sticky summary במובייל).
+- [x] עיצוב Design Tokens מונוכרומטיים, `Heebo`/`Assistant`, `dir="rtl"` ו-Logical Properties בלבד.
+- [x] בניית רכיב משותף `ConfirmDialog` (נגיש, Escape/focus trap, ללא `window.confirm`).
+- [x] בניית `/` (Hero, קרוסלה, איך זה עובד, FAQ), `/gallery`, `/order` (כולל בחירה ידנית של מספר דמויות `1..maxFiguresPerImage` מה-config, הערת חיתוך ופרטיות), `/cart` Drawer (`ConfirmDialog` בהסרה + Sticky summary במובייל).
+- [x] העלאה מושהית עד "הוסף לעגלה", עגלה ב-`localStorage` עם גרסה, קישור חתום ל-Thumbnail, ובדיקת RTL ב-`npm run typecheck`.
+- [x] ייבוא 8 זוגות גלריה כקבצים סטטיים + טיוטות `/faq`, `/privacy`, `/terms`.
+- [x] סבב תיקונים (`docs/plans/phase-3-revise.md`): ניווט וכפתורי הזמנה, חיתוך ממורכז, גלריה ללא שמות, דוגמיות צבע למסגרות, הודעת בדיקת תמונה, תפריט והצהרת נגישות.
+- [ ] אישור בעלת העסק: מדיניות החזר כשאין תמונה חלופית מתאימה, פרטי אחראית נגישות, טקסטים ופרטים חסרים בעמודי המידע, בחירת גופן (`?font=heebo|assistant|rubik` ב-dev) ומחיקת `font-trial.ts`, אישור פרסום מהמצולמים בגלריה.
 - **Verify:** Build נקי + סריקת קוד שאין `ml-`/`mr-`/`left-`/`right-` לא-לוגיות + Smoke check במובייל (390px) ודסקטופ (1440px).
 
 ## Phase 4 — הזמנה, `MockPaymentAdapter`, Webhook ומיילים
 - [ ] מימוש `POST /api/orders` (אימות קיום קבצים ב-R2, `recompute` שרת, `config_snapshot_json`, סימון `pending_uploads`). כמות דמויות: `selectedFiguresCount` בלבד, סכמה strict (`SPEC.md` §7).
+- [ ] מיגרציה חדשה: `order_items.item_notes`, ושדה `notes` לפריט ב-`POST /api/orders` (גבול `MAX_ITEM_NOTES_LENGTH` מ-`shared/`).
+- [ ] חיבור `CheckoutCta` בעגלה ל-`/checkout`, וריקון העגלה אחרי הזמנה.
 - [ ] מימוש `MockPaymentAdapter` (מסך תשלום דמה לוקאלי) + `POST /api/payments/webhook` (חתימה, `Idempotency`).
 - [ ] הערה ל-Production: תוקף דף התשלום אצל הספק האמיתי חייב לפוג הרבה לפני חלון 30 היום לניקוי הזמנות נטושות.
 - [ ] מימוש `ConsoleEmailAdapter` (Thumbnail מוטמע `CID` + לינק `HMAC` חתום ל-14 יום ל-High-Res, רישום `email_*_status` ללא הפלת ה-Webhook, ללא כפתור וואטסאפ).
@@ -51,5 +57,6 @@
 - [ ] טאב 2: בדיקת תמונות להזמנות `paid` לפי `SPEC.md` §6: Thumbnail, פתיחת High-Res והורדת מקור בקישורי `HMAC` שמונפקים מחדש בכל צפייה.
 - [ ] יצירת קשר בלחיצה אחת (מייל / טלפון / WhatsApp) עם מספר ההזמנה; `wa.me` עם נרמול `05x...` -> `9725...`, ספרות בלבד; שימוש ב-`awaiting_approval` הקיים. פורטל העלאה חוזרת ללקוח: v2.
 - [ ] טאב 3: עורך תמחור ופרטי עסק (`PUT /api/admin/config` עם ולידציה ו-`ConfirmDialog` לפני שמירה).
+- [ ] ייבוא הזוגות הסטטיים ל-`gallery_items` והחלפת המקור ב-`frontend/src/content/gallery.ts`.
 - [ ] טאב 4: ניהול גלריה וקרוסלה (העלאה ל-`public-gallery/`, `sort_order`, מחיקה מ-D1 + R2 עם `ConfirmDialog`).
 - **Verify:** בדיקת `401` ללא סשן על כל נתיב `/api/admin/*` ועל גישה אנונימית ל-`private-orders/*` + עריכת מחיר/טלפון + העלאה ומחיקת פריט גלריה.

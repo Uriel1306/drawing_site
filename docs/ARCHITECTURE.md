@@ -81,6 +81,8 @@ sequenceDiagram
 
 For non-HEIC files no second copy is uploaded: `display_object_key` equals `raw_object_key`. The display JPEG must fit the same size limit as any upload, so the browser lowers quality or dimensions if needed.
 
+`POST /api/uploads` returns the object key, `uploadedAt` (server time, start of the 48h window) and, for thumbnails only, `previewPath`: a signed link that expires with the upload. The cart uses it to show the photo after a reload. The browser uploads thumbnail, display, raw in that order and adds the item only when all have succeeded.
+
 ### Client-side image pipeline
 
 `preparePhoto(file, signal?)` in `frontend/src/images/` returns `{ raw, display, thumb }`; `display` is `null` when the raw file doubles as the display image. Limits and accepted formats come from `shared/src/uploads.ts`.
@@ -169,7 +171,7 @@ Path B - abandoned orders
 | Prefix | Read access | Written by |
 | --- | --- | --- |
 | `public-gallery/*` | anyone, through the Worker | admin |
-| `private-orders/*` | valid signature, issued in an admin session or an order email | customer upload |
+| `private-orders/*` | valid signature, issued in an admin session, an order email, or to the uploader for the thumbnail | customer upload |
 | `private-orders/_dev-emails/*` | same as above | `ConsoleEmailAdapter`, local only |
 
 The bucket has no public access.
@@ -186,11 +188,15 @@ GET /api/media/private/:key?exp=<unix seconds>&sig=<hex>
 - Check in order, failing with the same error and without reading R2: `exp > now`; key starts with `private-orders/` with no `..`, `\` or empty segments; `crypto.subtle.verify` (constant-time). A missing secret fails closed.
 - Stream `env.STORAGE.get(key)` with the stored `Content-Type`, `Cache-Control: private, no-store`, `X-Content-Type-Options: nosniff` and `Content-Security-Policy: sandbox`.
 
-Admin links are issued per order view and last 15 minutes; email links last 14 days. If an admin link expires while the page is open, the page refetches the order once and retries. "Open" uses the display image, because Windows browsers usually cannot show a raw HEIC.
+Admin links are issued per order view and last 15 minutes; email links last 14 days; the uploader's thumbnail link lasts 48 hours and is kept in that browser's `localStorage`. If an admin link expires while the page is open, the page refetches the order once and retries. "Open" uses the display image, because Windows browsers usually cannot show a raw HEIC.
 
 ### Public media
 
 `GET /api/media/public/<key>` serves `public-gallery/*` only, with `Cache-Control: public, max-age=3600`, `nosniff` and `CSP: sandbox`. Anything else is 404 without reading R2.
+
+### Storefront gallery
+
+The gallery pairs are static assets in `frontend/public/gallery/`, imported once by `scripts/seed-gallery-from-csv.mjs`. Every page reads them through `frontend/src/content/gallery.ts`, the one place to change when `gallery_items` takes over in Phase 5.
 
 ### Admin
 
@@ -258,4 +264,4 @@ binding = "STORAGE"
 
 `scripts/*.mjs` are the only place Node APIs are allowed. Application code never imports them.
 
-`scripts/check-boundaries.mjs` enforces the import rules as part of `npm run typecheck`. DOM and Workers globals are rejected by each package's `tsconfig.json`.
+`scripts/check-boundaries.mjs` enforces the import rules as part of `npm run typecheck`, and `scripts/check-logical-css.mjs` rejects left/right CSS in `frontend/`. DOM and Workers globals are rejected by each package's `tsconfig.json`.

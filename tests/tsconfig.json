@@ -1,5 +1,5 @@
 {
   "extends": "../tsconfig.base.json",
-  "compilerOptions": { "lib": ["ES2022"], "types": [] },
+  "compilerOptions": { "lib": ["ES2022"], "types": [], "allowJs": true },
   "include": ["./**/*.ts", "../backend/worker-configuration.d.ts"]
 }

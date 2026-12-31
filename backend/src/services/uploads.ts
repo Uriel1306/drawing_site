@@ -1,4 +1,5 @@
-import type { UploadContentType, UploadPurpose, UploadResponse } from '@shira/shared';
+import { UPLOAD_GRACE_SECONDS, type UploadContentType, type UploadPurpose, type UploadResponse } from '@shira/shared';
+import { signMediaPath } from '../lib/media-signing';
 
 const EXTENSIONS: Record<UploadContentType, string> = {
   'image/jpeg': 'jpg',
@@ -18,7 +19,7 @@ export interface NewUpload {
 
 /** Writes an already validated file to R2 and tracks it in D1, so cleanup can find it. */
 export async function storeUpload(
-  { db, storage }: { db: D1Database; storage: R2Bucket },
+  { db, storage, signingSecret }: { db: D1Database; storage: R2Bucket; signingSecret: string },
   { body, contentType, sizeBytes, purpose, now }: NewUpload,
 ): Promise<UploadResponse> {
   const objectKey = `private-orders/${crypto.randomUUID()}.${EXTENSIONS[contentType]}`;
@@ -41,5 +42,15 @@ export async function storeUpload(
     throw error;
   }
 
-  return { objectKey, purpose, sizeBytes, contentType };
+  // Only thumbnails get a link: it lets the cart show the photo after a reload.
+  let previewPath: string | null = null;
+  if (purpose === 'order_thumb') {
+    try {
+      previewPath = await signMediaPath(objectKey, now + UPLOAD_GRACE_SECONDS, signingSecret);
+    } catch (error) {
+      console.error('Upload stored without a preview link:', error);
+    }
+  }
+
+  return { objectKey, purpose, sizeBytes, contentType, uploadedAt: now, previewPath };
 }

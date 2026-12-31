@@ -1,5 +1,5 @@
-/** An upload not claimed by an order within this window can no longer be ordered (SPEC §4). */
-export const UPLOAD_GRACE_SECONDS = 48 * 60 * 60;
+import { UPLOAD_GRACE_SECONDS } from '@shira/shared';
+
 const ABANDONED_ORDER_SECONDS = 30 * 24 * 60 * 60;
 // An order claiming an upload right at the edge of the window must finish before we delete it.
 const CLEANUP_MARGIN_SECONDS = 5 * 60;

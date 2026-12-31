@@ -17,7 +17,7 @@
   - `backend/` — Hono על Cloudflare Worker (`backend/wrangler.toml`, `backend/.dev.vars.example`)
   - `shared/` — פונקציית `calculateItemTotal()`, טיפוסים וסכמות ולידציה (`Zod`) ב-`shared/src/` — מקור האמת לחוזי ה-API
   - `migrations/` — מיגרציות ו-Seed ל-D1
-  - `scripts/` — `seed-gallery-from-csv.mjs`
+  - `scripts/` — `seed-gallery-from-csv.mjs` (ייבוא חד-פעמי של תמונות הגלריה מ-`shira_site/images.csv` לקבצים סטטיים)
 - **Local Dev Routing:** שרת Vite מעביר `/api/*` בפרוקסי ל-`wrangler dev` (`http://127.0.0.1:8787`) כדי שעוגיות `HttpOnly; SameSite=Strict` של `/admin` יעבדו זהה לוקאלית ללא CORS פתוח.
 - **DB:** Cloudflare D1 (`DB`, SQLite מקומי תחת `backend/.wrangler/state`).
 - **Storage:** Cloudflare R2 (`STORAGE`) עם הפרדת קידומות קשיחה:
@@ -55,9 +55,9 @@
    - `payment_status`: `pending_payment` / `paid` / `failed` / `cancelled`
    - `fulfillment_status`: `new` / `in_progress` / `awaiting_approval` / `ready_for_pickup` / `completed` / `cancelled`
    - פרטי לקוח: `customer_first_name`, `customer_email`, `customer_phone` (חובה); `customer_last_name`, `customer_notes` (רשות)
-3. `order_items` (`id`, `order_id FK`, שדות Snapshot למידה/מסגרת/מחיר, `figures_count`, `item_total_ils`, `raw_object_key`, `display_object_key` (זהה ל-raw כשאינו `HEIC`), `thumb_object_key`)
+3. `order_items` (`id`, `order_id FK`, שדות Snapshot למידה/מסגרת/מחיר, `figures_count`, `item_total_ils`, `raw_object_key`, `display_object_key` (זהה ל-raw כשאינו `HEIC`), `thumb_object_key`; ב-Phase 4 תתווסף במיגרציה חדשה `item_notes` — הערת הלקוח לציור, עד `MAX_ITEM_NOTES_LENGTH` תווים)
 4. `pending_uploads` (`object_key PK`, `content_type`, `size_bytes`, `purpose`: `order_raw` / `order_display` / `order_thumb`, `claimed_by_order_id`, `created_at`) — קבצים שלא שויכו להזמנה תוך 48 שעות אינם קבילים להזמנה ונמחקים בניקוי יתומים
-5. `gallery_items` (`id`, `title`, `alt_text`, `original_object_key`, `drawing_object_key`, `size_label`, `show_in_gallery`, `show_in_carousel`, `sort_order`, `created_at`) — Seed מקובץ האקסל/CSV של המשתמש בלבד
+5. `gallery_items` (`id`, `title`, `alt_text`, `original_object_key`, `drawing_object_key`, `size_label`, `show_in_gallery`, `show_in_carousel`, `sort_order`, `created_at`) — פריטים שינוהלו מ-`/admin`. עד Phase 5 הגלריה והקרוסלה מוצגות מקבצים סטטיים (`frontend/public/gallery/`) שיובאו מקובץ ה-CSV של בעלת העסק בלבד
 6. `admin_sessions` (`token_hash PK`, `email`, `expires_at`, `created_at`)
 7. `rate_limits` (`key PK`, `window_start`, `count`) — הגבלת קצב (התחברות אדמין והעלאות)
 
@@ -75,10 +75,12 @@
 
 ## 6. נתיבי מסכים (UI/UX, RTL ונגישות)
 - **רכיב משותף `ConfirmDialog`:** פופ-אפ אישור פנימי ונגיש (ללא `window.confirm`) לכל פעולה קריטית: הסרת פריט מעגלה, מחיקת תמונה מהגלריה, שמירת שינויי מחירים/פרטי עסק, ושינוי סטטוס הזמנה ל-`cancelled` / `completed`.
-- `/` — דף בית (Hero, קרוסלת עבודות נבחרות, סקשן "איך זה עובד" ב-4 צעדים, FAQ מתקפל)
-- `/gallery` — גלריית עבודות מלאה + Lightbox + כפתור "הזמן דיוקן דומה"
-- `/order` — קונפיגורטור פריט יחיד, העלאת תמונות חובה, הערת "ייתכן שהתמונה תיחתך מעט בהתאמה למסגרת", הערת פרטיות, כפתור הוספה לעגלה
-- `/cart` (Drawer) — פירוט מחירים לכל פריט בנפרד, עריכה/מחיקה (עם `ConfirmDialog`), Sticky Summary במובייל
+- `/` — דף בית (Hero עם כפתור הזמנה ושורת הצעה מה-config, קרוסלת עבודות נבחרות, סקשן "איך זה עובד" ב-4 צעדים, FAQ מתקפל לצד כרטיס הזמנה, ובמובייל פס הזמנה דביק אחרי גלילה מעבר ל-Hero)
+- `/gallery` — זוגות "צילום מקורי" / "דיוקן בעיפרון" + Lightbox ללא חיתוך (בלי זום ומחוות) + כפתור "להזמנת דיוקן דומה"; ללא חיפוש, סינון או שמות לעבודות
+- `/order` — קונפיגורטור פריט יחיד, העלאת תמונות חובה, הערת "ייתכן שהתמונה תיחתך מעט בהתאמה למסגרת", הערת פרטיות, הערות לציור (רשות, לכל דיוקן בנפרד), כפתור הוספה לעגלה. התמונה מועלית רק בלחיצה על הכפתור. השאלה "כמה דמויות מופיעות בתמונה?" סופרת רק את מי שהלקוח רוצה בציור. ליד ההעלאה מובהר שהתמונה נבדקת ידנית אחרי התשלום וייתכן שתידחה ותתבקש אחרת (אותו נוסח ב-`/faq` וב-`/terms`)
+- `/cart` (Drawer) — פירוט מחירים לכל פריט בנפרד, מחיקה (עם `ConfirmDialog`), ללא עריכת פריט, Sticky Summary במובייל. נשמרת ב-`localStorage` ללא מחירים וללא קבצים; פריט שתמונתו פגה (48 שעות) או שהאפשרות שלו הוסרה מה-config לא נכלל בסכום וחוסם מעבר לתשלום
+- תפריט נגישות בכותרת (ללא ספק חיצוני): גודל טקסט, ניגודיות גבוהה, גווני אפור, קו תחתון לקישורים, עצירת אנימציות ואיפוס; נשמר ב-`localStorage`
+- `/faq`, `/privacy`, `/terms`, `/accessibility` — עמודי מידע בעברית, מסומנים כטיוטה עד אישור בעלת העסק
 - `/checkout` — פרטי לקוח, איסוף עצמי מחולון בלבד, העברה ל-`PaymentAdapter` (ללא איסוף פרטי אשראי באתר)
 - `/order-confirmation` — מסך אישור קצר עם מספר הזמנה בלבד (ללא כפתור וואטסאפ וללא אזור אישי)
 - `/admin` (אימייל + סיסמה קבועה מ-`.dev.vars`/Secrets ב-`HttpOnly; SameSite=Strict` + `timingSafeEqual` + Rate Limit):

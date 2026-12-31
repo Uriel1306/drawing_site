@@ -4,7 +4,7 @@ Website for hand-drawn pencil portraits. Runs fully locally: no Cloudflare accou
 
 ## Local startup (Windows 10, PowerShell)
 
-Requires Node 22.19 or later. Run from the repository root.
+Requires Node 22.22 or later. Run from the repository root.
 
 ```powershell
 npm install

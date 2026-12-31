@@ -2,9 +2,35 @@
 <html lang="he" dir="rtl">
   <head>
     <meta charset="UTF-8" />
-    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <link rel="icon" href="data:," />
-    <title>SHIRA BLACK &amp; WHITE</title>
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+    <meta name="theme-color" content="#FAFAFA" />
+    <meta name="description" content="דיוקנאות עיפרון בעבודת יד, מצוירים מהתמונה שלכם. איסוף עצמי בחולון." />
+    <link rel="icon" type="image/png" href="/favicon.png" />
+    <link rel="apple-touch-icon" href="/apple-touch-icon.png" />
+    <title>דיוקן עיפרון בעבודת יד מתמונה | SHIRA BLACK &amp; WHITE</title>
+    <script>
+      // Before first paint, so nothing flashes. Kept in step with src/theme/theme.ts and src/a11y/preferences.ts.
+      (function () {
+        var saved = null;
+        try {
+          saved = localStorage.getItem('shira.theme');
+        } catch (e) {}
+        var dark = saved ? saved === 'dark' : matchMedia('(prefers-color-scheme: dark)').matches;
+        document.documentElement.dataset.theme = dark ? 'dark' : 'light';
+        document.querySelector('meta[name=theme-color]').content = dark ? '#111111' : '#FAFAFA';
+
+        var a11y = {};
+        try {
+          a11y = JSON.parse(localStorage.getItem('shira.a11y')) || {};
+        } catch (e) {}
+        var data = document.documentElement.dataset;
+        if (a11y.textSize === 'large' || a11y.textSize === 'x-large') data.text = a11y.textSize;
+        if (a11y.contrast === true) data.contrast = 'high';
+        if (a11y.grayscale === true) data.grayscale = 'on';
+        if (a11y.underlineLinks === true) data.links = 'underline';
+        if (a11y.pauseMotion === true) data.motion = 'paused';
+      })();
+    </script>
   </head>
   <body>
     <div id="root"></div>

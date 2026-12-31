@@ -54,7 +54,7 @@ export const uploads = new Hono<{ Bindings: Env }>().post(
     }
 
     const stored = await storeUpload(
-      { db: c.env.DB, storage: c.env.STORAGE },
+      { db: c.env.DB, storage: c.env.STORAGE, signingSecret: c.env.MEDIA_SIGNING_SECRET },
       { body: file, contentType, sizeBytes: file.size, purpose: purpose.data, now: nowSeconds() },
     );
     return c.json(stored, 201);

@@ -1,1 +1,157 @@
 @import "tailwindcss";
+@import "@fontsource-variable/heebo";
+
+@custom-variant dark (&:where([data-theme="dark"], [data-theme="dark"] *));
+
+:root {
+  color-scheme: light;
+  --paper: #fafafa;
+  --surface: #ffffff;
+  --ink: #111111;
+  --muted: #525252;
+  --control: #8a8a8a;
+  --hairline: #dedede;
+  --danger: #b91c1c;
+  --hatch: #d4d4d4;
+  --disabled: #dedede;
+  --site-font: "Heebo Variable", "Heebo", "Arial Hebrew", Arial, sans-serif;
+}
+
+[data-theme="dark"] {
+  color-scheme: dark;
+  --paper: #111111;
+  --surface: #1b1b1b;
+  --ink: #fafafa;
+  --muted: #a3a3a3;
+  --control: #737373;
+  --hairline: #333333;
+  --danger: #fca5a5;
+  --hatch: #3d3d3d;
+  --disabled: #333333;
+}
+
+/* Accessibility settings: src/a11y/preferences.ts sets the attributes. */
+[data-contrast="high"] {
+  --paper: #ffffff;
+  --surface: #ffffff;
+  --ink: #000000;
+  --muted: #000000;
+  --control: #000000;
+  --hairline: #000000;
+  --danger: #8a0f0f;
+}
+
+[data-theme="dark"][data-contrast="high"] {
+  --paper: #000000;
+  --surface: #000000;
+  --ink: #ffffff;
+  --muted: #ffffff;
+  --control: #ffffff;
+  --hairline: #ffffff;
+  --danger: #ffb4b4;
+}
+
+@theme inline {
+  --color-paper: var(--paper);
+  --color-surface: var(--surface);
+  --color-ink: var(--ink);
+  --color-muted: var(--muted);
+  --color-control: var(--control);
+  --color-hairline: var(--hairline);
+  --color-danger: var(--danger);
+  --color-disabled: var(--disabled);
+  --font-sans: var(--site-font);
+}
+
+@layer base {
+  html {
+    background: var(--paper);
+    color: var(--ink);
+    -webkit-text-size-adjust: 100%;
+    scrollbar-gutter: stable;
+    touch-action: manipulation;
+    /* Keeps a focused field clear of the sticky header and price bar. */
+    scroll-padding-block: 6rem 9rem;
+  }
+
+  /* Percentages, so the visitor's own browser setting still counts. */
+  [data-text="large"] {
+    font-size: 112.5%;
+  }
+
+  [data-text="x-large"] {
+    font-size: 125%;
+  }
+
+  /* A modal is painted in the top layer, so it needs the filter too. */
+  [data-grayscale],
+  [data-grayscale] dialog {
+    filter: grayscale(1);
+  }
+
+  /* The page behind an open drawer or dialog must not scroll. */
+  html:has(dialog[open]) {
+    overflow: hidden;
+  }
+
+  :focus-visible {
+    outline: 2px solid var(--ink);
+    outline-offset: 3px;
+  }
+
+  /* Headings receive focus after navigation, for screen readers only. */
+  h1:focus,
+  h2:focus {
+    outline: none;
+  }
+
+  button:not(:disabled),
+  summary {
+    cursor: pointer;
+  }
+
+  dialog[open] {
+    animation: appear 160ms ease-out;
+  }
+
+  [data-motion="paused"] *,
+  [data-motion="paused"] *::before,
+  [data-motion="paused"] *::after {
+    animation-duration: 0.01ms !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    *,
+    *::before,
+    *::after {
+      animation-duration: 0.01ms !important;
+      transition-duration: 0.01ms !important;
+      scroll-behavior: auto !important;
+    }
+  }
+}
+
+/* Outside the layers, so it also wins over utility classes. */
+[data-links="underline"] a {
+  text-decoration: underline;
+  text-underline-offset: 0.25em;
+}
+
+@keyframes appear {
+  from {
+    opacity: 0;
+    transform: translateY(8px);
+  }
+}
+
+/* Pencil shading: the one texture of the site, for anything still loading or missing. */
+@utility hatch {
+  background-color: var(--surface);
+  background-image: repeating-linear-gradient(115deg, var(--hatch) 0 1px, transparent 1px 6px);
+}
+
+@utility page-gutter {
+  padding-inline: max(1rem, env(safe-area-inset-left), env(safe-area-inset-right));
+}

@@ -1,0 +1,218 @@
+[
+  {
+    "example": 1,
+    "original": {
+      "small": {
+        "src": "/gallery/01-original-600.webp",
+        "width": 600,
+        "height": 800
+      },
+      "large": {
+        "src": "/gallery/01-original-1200.webp",
+        "width": 1086,
+        "height": 1448
+      }
+    },
+    "drawing": {
+      "small": {
+        "src": "/gallery/01-drawing-600.webp",
+        "width": 600,
+        "height": 800
+      },
+      "large": {
+        "src": "/gallery/01-drawing-1200.webp",
+        "width": 1200,
+        "height": 1600
+      }
+    }
+  },
+  {
+    "example": 2,
+    "original": {
+      "small": {
+        "src": "/gallery/02-original-600.webp",
+        "width": 600,
+        "height": 1268
+      },
+      "large": {
+        "src": "/gallery/02-original-1200.webp",
+        "width": 954,
+        "height": 2016
+      }
+    },
+    "drawing": {
+      "small": {
+        "src": "/gallery/02-drawing-600.webp",
+        "width": 600,
+        "height": 873
+      },
+      "large": {
+        "src": "/gallery/02-drawing-1200.webp",
+        "width": 750,
+        "height": 1091
+      }
+    }
+  },
+  {
+    "example": 3,
+    "original": {
+      "small": {
+        "src": "/gallery/03-original-600.webp",
+        "width": 600,
+        "height": 1334
+      },
+      "large": {
+        "src": "/gallery/03-original-1200.webp",
+        "width": 921,
+        "height": 2048
+      }
+    },
+    "drawing": {
+      "small": {
+        "src": "/gallery/03-drawing-600.webp",
+        "width": 600,
+        "height": 477
+      },
+      "large": {
+        "src": "/gallery/03-drawing-1200.webp",
+        "width": 838,
+        "height": 666
+      }
+    }
+  },
+  {
+    "example": 4,
+    "original": {
+      "small": {
+        "src": "/gallery/04-original-600.webp",
+        "width": 600,
+        "height": 337
+      },
+      "large": {
+        "src": "/gallery/04-original-1200.webp",
+        "width": 1200,
+        "height": 675
+      }
+    },
+    "drawing": {
+      "small": {
+        "src": "/gallery/04-drawing-600.webp",
+        "width": 600,
+        "height": 450
+      },
+      "large": {
+        "src": "/gallery/04-drawing-1200.webp",
+        "width": 1200,
+        "height": 900
+      }
+    }
+  },
+  {
+    "example": 5,
+    "original": {
+      "small": {
+        "src": "/gallery/05-original-600.webp",
+        "width": 490,
+        "height": 405
+      },
+      "large": {
+        "src": "/gallery/05-original-1200.webp",
+        "width": 490,
+        "height": 405
+      }
+    },
+    "drawing": {
+      "small": {
+        "src": "/gallery/05-drawing-600.webp",
+        "width": 600,
+        "height": 410
+      },
+      "large": {
+        "src": "/gallery/05-drawing-1200.webp",
+        "width": 1200,
+        "height": 821
+      }
+    }
+  },
+  {
+    "example": 6,
+    "original": {
+      "small": {
+        "src": "/gallery/06-original-600.webp",
+        "width": 600,
+        "height": 927
+      },
+      "large": {
+        "src": "/gallery/06-original-1200.webp",
+        "width": 1036,
+        "height": 1600
+      }
+    },
+    "drawing": {
+      "small": {
+        "src": "/gallery/06-drawing-600.webp",
+        "width": 600,
+        "height": 800
+      },
+      "large": {
+        "src": "/gallery/06-drawing-1200.webp",
+        "width": 1200,
+        "height": 1600
+      }
+    }
+  },
+  {
+    "example": 7,
+    "original": {
+      "small": {
+        "src": "/gallery/07-original-600.webp",
+        "width": 600,
+        "height": 1066
+      },
+      "large": {
+        "src": "/gallery/07-original-1200.webp",
+        "width": 941,
+        "height": 1672
+      }
+    },
+    "drawing": {
+      "small": {
+        "src": "/gallery/07-drawing-600.webp",
+        "width": 600,
+        "height": 800
+      },
+      "large": {
+        "src": "/gallery/07-drawing-1200.webp",
+        "width": 1200,
+        "height": 1600
+      }
+    }
+  },
+  {
+    "example": 8,
+    "original": {
+      "small": {
+        "src": "/gallery/08-original-600.webp",
+        "width": 480,
+        "height": 640
+      },
+      "large": {
+        "src": "/gallery/08-original-1200.webp",
+        "width": 960,
+        "height": 1280
+      }
+    },
+    "drawing": {
+      "small": {
+        "src": "/gallery/08-drawing-600.webp",
+        "width": 600,
+        "height": 800
+      },
+      "large": {
+        "src": "/gallery/08-drawing-1200.webp",
+        "width": 1200,
+        "height": 1600
+      }
+    }
+  }
+]
