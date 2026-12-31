@@ -23,6 +23,8 @@ export function useGallery(): GalleryState & { reload: () => void } {
       (error: unknown) => {
         if (signal?.aborted) return;
         console.error(error);
+        // Only `reload` passes no signal. It follows a change, so the old list is wrong and must not be shown.
+        if (!signal) latest = null;
         setState({ items: latest, failed: latest === null });
       },
     );
