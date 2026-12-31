@@ -4,8 +4,8 @@ const ABANDONED_ORDER_SECONDS = 30 * 24 * 60 * 60;
 // An order claiming an upload right at the edge of the window must finish before we delete it.
 const CLEANUP_MARGIN_SECONDS = 5 * 60;
 
-// `paid_at` protects orders that were paid and cancelled or refunded later.
-const ABANDONED = "payment_status = 'cancelled' AND paid_at IS NULL";
+// `paid_at` protects orders that were paid and cancelled or refunded later, `payment_issue` those the studio must look at.
+const ABANDONED = "payment_status = 'cancelled' AND paid_at IS NULL AND payment_issue IS NULL";
 
 interface PathResult {
   deletedFiles: number;
@@ -72,7 +72,8 @@ export async function cleanupOrphans({
     const cutoff = now - ABANDONED_ORDER_SECONDS;
     const { meta } = await db
       .prepare(
-        "UPDATE orders SET payment_status = 'cancelled' WHERE payment_status = 'pending_payment' AND created_at < ?",
+        `UPDATE orders SET payment_status = 'cancelled'
+         WHERE payment_status = 'pending_payment' AND payment_issue IS NULL AND created_at < ?`,
       )
       .bind(cutoff)
       .run();

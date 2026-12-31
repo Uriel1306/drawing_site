@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { splitNumericRuns } from './bidi';
+import { splitNumericRuns } from '../shared/src';
 
 const runs = (text: string) =>
   splitNumericRuns(text)

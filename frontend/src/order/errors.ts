@@ -26,6 +26,12 @@ const PHOTO_MESSAGES: Record<Exclude<ImageErrorReason, 'DECODER_LOAD_FAILED'>, s
 const field = (message: string): OrderError => ({ kind: 'field', message });
 const system = (message: string): OrderError => ({ kind: 'system', message });
 
+/** "דקה" or "3 דקות", rounded up. */
+export function waitText(seconds: number): string {
+  const minutes = Math.ceil(seconds / 60);
+  return minutes === 1 ? 'דקה' : `${minutes} דקות`;
+}
+
 export function toOrderError(error: unknown, now: number): OrderError {
   if (error instanceof ImageError) {
     return error.reason === 'DECODER_LOAD_FAILED'
@@ -43,9 +49,7 @@ export function toOrderError(error: unknown, now: number): OrderError {
       return system('החיבור נקטע והתמונה לא נוספה לעגלה. בדקו את האינטרנט ונסו שוב.');
     case 'RATE_LIMITED': {
       const seconds = error.retryAfterSeconds ?? 60;
-      const minutes = Math.ceil(seconds / 60);
-      const wait = minutes === 1 ? 'דקה' : `${minutes} דקות`;
-      return { ...system(`הועלו הרבה תמונות בזמן קצר. נסו שוב בעוד ${wait}.`), retryAt: now + seconds };
+      return { ...system(`הועלו הרבה תמונות בזמן קצר. נסו שוב בעוד ${waitText(seconds)}.`), retryAt: now + seconds };
     }
     default:
       return system(GENERIC);

@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import app from '../backend/src/index';
+import { app } from '../backend/src/app';
 import { signMediaPath, verifyMediaSignature } from '../backend/src/lib/media-signing';
 import { parseObjectKey } from '../backend/src/lib/object-keys';
 import { createTestR2 } from './helpers/r2';

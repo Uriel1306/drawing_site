@@ -16,6 +16,7 @@
     "dev": "concurrently -k -n api,web \"npm run dev -w backend\" \"npm run dev -w frontend\"",
     "db:migrate:local": "npm run db:migrate:local -w backend",
     "db:seed:local": "npm run db:seed:local -w backend",
+    "cron:local": "node scripts/run-cron.mjs",
     "typecheck": "npm run setup && node scripts/check-boundaries.mjs && node scripts/check-logical-css.mjs && npm run typecheck --workspaces --if-present && tsc --noEmit -p tests",
     "build": "npm run setup && npm run build -w frontend && npm run build -w backend",
     "test": "vitest run"

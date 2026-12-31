@@ -1,11 +1,11 @@
 # Handoff
 
-- **State:** Phases 0-2 committed (`390a103`). Phase 3 done (2026-12-31), uncommitted. Phase 4 not started; wait for approval.
-- **Run:** `npm run dev` -> http://localhost:5173 (see README.md). Tests: `npm test`. If styles look stale, restart it.
-- **Phase 3:** storefront, cart, order flow, info pages. Plans: `docs/plans/phase-3-storefront.md`, then `phase-3-revise.md` (19 UX, copy and accessibility fixes).
-- **Verified:** tests, typecheck (with RTL check), build; in Chromium at 390 and 1440: order, partial failure and retry, 429, reload, dialogs with Back/Escape, two tabs, blocked storage, deep links on Vite and Wrangler; header at 320-1440 px in every text size; grayscale inside open dialogs.
-- **Not verified:** real iPhone (keyboard, swipe, safe areas), a real `.heic`, screen readers, any deploy.
-- **Owner must:** approve the texts and fill the `[להשלמה: ...]` marks (including the refund rule for a rejected photo), choose a font, confirm permission for the published photos.
-- **For Phase 4:** connect `frontend/src/cart/CheckoutCta.tsx`; add `item_notes`; clear the cart after an order; claim uploads with `created_at >= now - UPLOAD_GRACE_SECONDS` (now in `shared/`); decide cleanup of `failed` orders.
-- **For Phase 5:** nothing deletes abandoned uploads until the cleanup route exists; do not launch before it. Move the static gallery into D1.
-- **Open:** `npm audit` reports `ws` through Wrangler (dev only; the offered fix is a downgrade). Old `rate_limits` rows are never purged.
+- **State:** Phases 0-3 committed (`a3642b1`). Phase 4 done (2026-12-31), uncommitted. Phase 5 not started; wait for approval.
+- **Run:** `npm run db:migrate:local` once for `0003`, then `npm run dev` -> http://localhost:5173 (see README.md). Tests: `npm test`.
+- **Phase 4:** orders, checkout, mock payment, emails, hourly job. Plan: `docs/plans/phase-4-orders-payments.md`; contracts: `docs/ARCHITECTURE.md` §3-4.
+- **Verified:** tests, typecheck, build; on local D1/R2: every payment outcome, cancel-vs-paid races both ways, one-sided mail failure and retry, lost callback found by cron; in Chromium: checkout, price change, 40s wait, closed tab, flagged payment.
+- **Not verified:** a real payment or email provider, inline images in Gmail/Outlook, cron in production, real iPhone, a real `.heic`, screen readers, any deploy.
+- **Launch gate:** the hourly job must have run in production. A real `PaymentAdapter` and `EmailAdapter` must exist; without them ordering is refused.
+- **Owner, before launch:** payment provider (and receipts), email provider with a sending domain, refund rule for a rejected photo, how long files of paid orders are kept, missing texts marked `[להשלמה: ...]`, font choice, permission for the published photos.
+- **For Phase 5:** show `payment_issue` and failed `order_emails`; reuse `toWhatsAppNumber()` from `shared/`; the gallery moves to D1/R2 as its only source (`docs/ARCHITECTURE.md` §5).
+- **Open:** `npm audit` reports `ws` through Wrangler (dev only; the offered fix is a downgrade).

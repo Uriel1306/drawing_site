@@ -41,22 +41,27 @@
 - **Verify:** Build נקי + סריקת קוד שאין `ml-`/`mr-`/`left-`/`right-` לא-לוגיות + Smoke check במובייל (390px) ודסקטופ (1440px).
 
 ## Phase 4 — הזמנה, `MockPaymentAdapter`, Webhook ומיילים
-- [ ] מימוש `POST /api/orders` (אימות קיום קבצים ב-R2, `recompute` שרת, `config_snapshot_json`, סימון `pending_uploads`). כמות דמויות: `selectedFiguresCount` בלבד, סכמה strict (`SPEC.md` §7).
-- [ ] מיגרציה חדשה: `order_items.item_notes`, ושדה `notes` לפריט ב-`POST /api/orders` (גבול `MAX_ITEM_NOTES_LENGTH` מ-`shared/`).
-- [ ] חיבור `CheckoutCta` בעגלה ל-`/checkout`, וריקון העגלה אחרי הזמנה.
-- [ ] מימוש `MockPaymentAdapter` (מסך תשלום דמה לוקאלי) + `POST /api/payments/webhook` (חתימה, `Idempotency`).
+- [x] מימוש `POST /api/orders` (אימות קיום קבצים ב-R2, `recompute` שרת, `config_snapshot_json`, סימון `pending_uploads`). כמות דמויות: `selectedFiguresCount` בלבד, סכמה strict (`SPEC.md` §7).
+- [x] מיגרציה חדשה: `order_items.item_notes` ו-`orders.payment_issue`; שדה `notes` לפריט ב-`POST /api/orders` (גבול `MAX_ITEM_NOTES_LENGTH` מ-`shared/`).
+- [x] עד 20 פריטים בהזמנה (קבוע אחד ב-`shared/`, גם בעגלה), Rate Limit ליצירת הזמנות, ו-`PRICE_CHANGED` כשהסכום שהוצג השתנה.
+- [x] חיבור `CheckoutCta` בעגלה ל-`/checkout`; אחרי תשלום מוסרים מהעגלה רק פריטי ההזמנה ששולמה.
+- [x] תשלום חוזר: אותה עגלה — אותה הזמנה; עגלה ששונתה — ביטול מותנה (`pending_payment` בלבד) והעברת התמונות באותה טרנזקציה.
+- [x] נתיב סטטוס הזמנה: לפי `id` שאינו ניתן לניחוש בלבד (לא `SB-...`), עם Rate Limit.
+- [x] משימה מתוזמנת אחת (Cron, כל שעה): `cleanupOrphans()`, ניסיון חוזר למיילים, בדיקת תשלומים פתוחים, ניקוי `rate_limits`. `npm run cron:local` להרצה מקומית.
+- [ ] **תנאי להשקה:** המשימה המתוזמנת רצה בפועל ב-Production.
+- [x] מימוש `MockPaymentAdapter` (מסך תשלום דמה לוקאלי) + `POST /api/payments/webhook` (חתימה, `Idempotency`).
 - [ ] הערה ל-Production: תוקף דף התשלום אצל הספק האמיתי חייב לפוג הרבה לפני חלון 30 היום לניקוי הזמנות נטושות.
-- [ ] מימוש `ConsoleEmailAdapter` (Thumbnail מוטמע `CID` + לינק `HMAC` חתום ל-14 יום ל-High-Res, רישום `email_*_status` ללא הפלת ה-Webhook, ללא כפתור וואטסאפ).
-- [ ] בניית `/checkout` ו-`/order-confirmation` (מסך אישור קצר עם מספר הזמנה בלבד).
-- **Verify:** טסט אוטומטי של Webhook כפול (200 OK בשתי הפעמים, מייל אחד בלבד) + שינוי מחיר/טלפון אחרי הזמנה אינו משנה הזמנה קיימת (`Snapshot`).
+- [x] מימוש `ConsoleEmailAdapter` (Thumbnail מוטמע `CID` + לינק `HMAC` חתום ל-14 יום ל-High-Res, רישום `email_*_status` ללא הפלת ה-Webhook, ללא כפתור וואטסאפ).
+- [x] בניית `/checkout` ו-`/order-confirmation` (מסך אישור קצר עם מספר הזמנה בלבד).
+- **Verify:** טסט אוטומטי של Webhook כפול (200 OK בשתי הפעמים, מייל אחד בלבד) + ביטול הזמנה במקביל ל-Webhook של תשלום אינו דורס `paid` + תשלום להזמנה מבוטלת מסומן ב-`payment_issue` + שינוי מחיר/טלפון אחרי הזמנה אינו משנה הזמנה קיימת (`Snapshot`).
 
 ## Phase 5 — `/admin` מלא (4 טאבים)
 - [ ] `POST /api/admin/login` / `logout` (אימייל + `ADMIN_PASSWORD_HASH` מ-`.dev.vars`, `SESSION_SECRET`, `timingSafeEqual`, `HttpOnly; Secure; SameSite=Strict`, Rate Limit).
-- [ ] `POST /api/admin/cleanup-orphans` (מאחורי Session) שמפעיל את פונקציית הניקוי מ-Phase 1.
-- [ ] טאב 1: הזמנות אחרונות + שינוי `fulfillment_status` (`ConfirmDialog` לפני `cancelled`/`completed`) + חיווי סטטוס מייל.
+- [ ] `POST /api/admin/cleanup-orphans` (מאחורי Session): הפעלה ידנית של הניקוי שכבר רץ ב-Cron מ-Phase 4.
+- [ ] טאב 1: הזמנות אחרונות + שינוי `fulfillment_status` (`ConfirmDialog` לפני `cancelled`/`completed`) + חיווי סטטוס מייל ו-`payment_issue`.
 - [ ] טאב 2: בדיקת תמונות להזמנות `paid` לפי `SPEC.md` §6: Thumbnail, פתיחת High-Res והורדת מקור בקישורי `HMAC` שמונפקים מחדש בכל צפייה.
 - [ ] יצירת קשר בלחיצה אחת (מייל / טלפון / WhatsApp) עם מספר ההזמנה; `wa.me` עם נרמול `05x...` -> `9725...`, ספרות בלבד; שימוש ב-`awaiting_approval` הקיים. פורטל העלאה חוזרת ללקוח: v2.
 - [ ] טאב 3: עורך תמחור ופרטי עסק (`PUT /api/admin/config` עם ולידציה ו-`ConfirmDialog` לפני שמירה).
-- [ ] ייבוא הזוגות הסטטיים ל-`gallery_items` והחלפת המקור ב-`frontend/src/content/gallery.ts`.
+- [ ] מעבר הגלריה ל-D1/R2 כמקור יחיד: מיגרציה ל-`gallery_items` (ללא כותרת, שני תיאורים, מידות), נתיב קריאה ציבורי, ייבוא הזוגות הקיימים ומחיקת הקבצים הסטטיים.
 - [ ] טאב 4: ניהול גלריה וקרוסלה (העלאה ל-`public-gallery/`, `sort_order`, מחיקה מ-D1 + R2 עם `ConfirmDialog`).
 - **Verify:** בדיקת `401` ללא סשן על כל נתיב `/api/admin/*` ועל גישה אנונימית ל-`private-orders/*` + עריכת מחיר/טלפון + העלאה ומחיקת פריט גלריה.

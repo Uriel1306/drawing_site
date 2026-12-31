@@ -10,6 +10,7 @@ export const ERROR_CODES = [
   'RATE_LIMITED',
   'UNAUTHORIZED',
   'UPLOAD_EXPIRED',
+  'ALREADY_ORDERED',
   'PRICE_CHANGED',
   'PAYMENT_FAILED',
 ] as const;

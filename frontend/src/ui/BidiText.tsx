@@ -1,5 +1,5 @@
 import type { ReactNode } from 'react';
-import { splitNumericRuns } from './bidi';
+import { splitNumericRuns } from '@shira/shared';
 
 /** Keeps a price, phone, email, order number or file name intact inside Hebrew text. */
 export const Ltr = ({ children }: { children: ReactNode }) => (

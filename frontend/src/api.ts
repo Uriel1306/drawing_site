@@ -1,8 +1,13 @@
 import {
   apiErrorSchema,
+  orderResponseSchema,
+  orderStatusSchema,
   siteConfigSchema,
   uploadResponseSchema,
   type ErrorCode,
+  type OrderRequestInput,
+  type OrderResponse,
+  type OrderStatus,
   type SiteConfig,
   type UploadPurpose,
   type UploadResponse,
@@ -18,6 +23,8 @@ export class ApiRequestError extends Error {
     readonly code: ErrorCode | 'NETWORK',
     readonly retryAfterSeconds: number | null = null,
     options?: ErrorOptions,
+    /** Keys such as `items.0` or `customer.phone`. */
+    readonly fieldErrors: Record<string, string> = {},
   ) {
     super(code, options);
     this.name = 'ApiRequestError';
@@ -40,7 +47,8 @@ async function request<T>(path: `/api/${string}`, schema: z.ZodType<T>, init: Re
   if (!response.ok) {
     const parsed = apiErrorSchema.safeParse(body);
     const retryAfter = Number(response.headers.get('Retry-After'));
-    throw new ApiRequestError(parsed.success ? parsed.data.error.code : 'INTERNAL', retryAfter > 0 ? retryAfter : null);
+    const { code, fieldErrors } = parsed.success ? parsed.data.error : { code: 'INTERNAL' as const, fieldErrors: undefined };
+    throw new ApiRequestError(code, retryAfter > 0 ? retryAfter : null, undefined, fieldErrors);
   }
   const parsed = schema.safeParse(body);
   if (!parsed.success) throw new ApiRequestError('INTERNAL', null, { cause: parsed.error });
@@ -48,6 +56,17 @@ async function request<T>(path: `/api/${string}`, schema: z.ZodType<T>, init: Re
 }
 
 export const fetchSiteConfig = (): Promise<SiteConfig> => request('/api/config', siteConfigSchema);
+
+/** Safe to repeat: the server returns the same open order for the same request. */
+export const createOrder = (order: OrderRequestInput): Promise<OrderResponse> =>
+  request('/api/orders', orderResponseSchema, {
+    method: 'POST',
+    body: JSON.stringify(order),
+    headers: { 'Content-Type': 'application/json' },
+  });
+
+export const fetchOrderStatus = (orderId: string, signal?: AbortSignal): Promise<OrderStatus> =>
+  request(`/api/orders/${encodeURIComponent(orderId)}/status`, orderStatusSchema, signal ? { signal } : {});
 
 /** Rejects with an `ApiRequestError`, or with the signal's reason when cancelled. */
 export async function uploadFile(file: Blob, purpose: UploadPurpose, signal: AbortSignal): Promise<UploadResponse> {

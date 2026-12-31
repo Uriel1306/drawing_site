@@ -4,6 +4,8 @@ System topology and pipelines. Product rules, schema fields, pricing and UI copy
 
 ## 1. System overview
 
+**Status:** Phases 0-4 are built, on local mock adapters for payment and email. Parts marked *(Phase 5)* are contracts for code that does not exist yet.
+
 ```
 dev:   browser -> Vite dev server --/api/*--> wrangler dev 127.0.0.1:8787 -> local D1 / R2
 prod:  browser -> Worker -> /api/* : Hono -> D1 / R2 / adapters
@@ -26,6 +28,7 @@ docs/plans/       approved phase plans
 erDiagram
     orders ||--|{ order_items : contains
     orders ||--o{ pending_uploads : claims
+    orders ||--o{ order_emails : owes
     order_items }|--|{ pending_uploads : "references object keys"
     site_config ||..o{ orders : "snapshot copied into"
     gallery_items
@@ -34,7 +37,8 @@ erDiagram
 ```
 
 - `site_config` has no foreign keys. Orders copy what they need, so later edits never reach them.
-- `gallery_items`, `admin_sessions` and `rate_limits` stand alone.
+- `gallery_items`, `admin_sessions` and `rate_limits` stand alone. Nothing uses `gallery_items` or `admin_sessions` before Phase 5.
+- `0001_init.sql` is frozen. Every schema change is a new migration.
 - `site_config` is one row, exposed by the API and `shared/` schemas as two objects, `pricing` and `contact`.
 
 ## 3. Order and media pipeline
@@ -51,19 +55,26 @@ sequenceDiagram
 
     B->>B: validate, one photo at a time
     B->>B: HEIC to display JPEG, thumbnail
-    B->>W: POST /api/uploads (raw, display, thumb)
+    B->>W: POST /api/uploads (thumb, display, raw)
     W->>S: put private-orders/...
     W->>D: insert pending_uploads
-    B->>W: POST /api/orders (items, keys, customer)
+    W-->>B: object key, uploadedAt, previewPath (thumb only)
+    B->>B: add item to cart (localStorage)
+    B->>W: POST /api/orders (items, customer, total shown)
     W->>S: head every unique key
     W->>D: read site_config, recompute prices
     W->>D: batch - order, items, price snapshot, claim uploads
     W->>P: create payment
-    P-->>B: redirect to pay
+    W-->>B: order id, payment page address
+    B->>B: remember open order and its item keys
+    B->>P: pay
     P->>W: POST /api/payments/webhook (signed)
     W->>D: conditional update pending to paid
+    B->>W: ask for order status until paid
+    B->>B: remove that order's items from the cart
     W->>E: customer and studio mail (inline thumb, signed high-res URL)
     W->>D: record email status
+    Note over B,A: Phase 5
     A->>W: open paid order (session)
     W-->>A: order with fresh signed links
     A->>W: GET /api/media/private/... (signed)
@@ -77,11 +88,11 @@ sequenceDiagram
 | --- | --- | --- |
 | `order_raw` | the file the customer chose, unchanged | admin download |
 | `order_display` | full-size JPEG decoded from HEIC/HEIF | admin viewer, email high-res link |
-| `order_thumb` | compressed JPEG, under 102399 bytes | admin list, inline in email |
+| `order_thumb` | compressed JPEG, under 102399 bytes | cart, admin list, inline in email |
 
 For non-HEIC files no second copy is uploaded: `display_object_key` equals `raw_object_key`. The display JPEG must fit the same size limit as any upload, so the browser lowers quality or dimensions if needed.
 
-`POST /api/uploads` returns the object key, `uploadedAt` (server time, start of the 48h window) and, for thumbnails only, `previewPath`: a signed link that expires with the upload. The cart uses it to show the photo after a reload. The browser uploads thumbnail, display, raw in that order and adds the item only when all have succeeded.
+`POST /api/uploads` returns the object key, `uploadedAt` (server time, start of the 48h window) and, for thumbnails only, `previewPath`: a signed link that expires with the upload. The cart uses it to show the photo after a reload. The browser uploads thumbnail, display, raw in that order, smallest first, and adds the item only when all have succeeded. A retry sends only the missing parts.
 
 ### Client-side image pipeline
 
@@ -95,10 +106,31 @@ For non-HEIC files no second copy is uploaded: `display_object_key` equals `raw_
 ### Server-side guarantees
 
 - **Uploads:** the server checks size and the file's leading bytes (not the client's MIME or name) and generates the object key. 60 requests per 15 minutes per IP (`CF-Connecting-IP`). If the D1 insert fails, the R2 object is deleted.
-- **Claiming:** one D1 batch. A batch rolls back when a statement errors, but not when an `UPDATE` matches no rows. The Worker first reduces all keys in the order to a unique set (for non-HEIC, raw and display are one key). Each unique key is checked exactly once, where it is first inserted into `order_items`: through a subquery on `pending_uploads` (`unclaimed AND inside the grace window`) into a `NOT NULL` column, so an unusable key yields `NULL` and aborts the whole order. Later uses of the same key bind it directly. After the inserts, one claim update runs per unique key.
+- **Claiming:** one D1 batch. A batch rolls back when a statement errors, but not when an `UPDATE` matches no rows. The Worker first reduces all keys in the order to a unique set (for non-HEIC, raw and display are one key). Each unique key is checked exactly once, where it is first inserted into `order_items`: through a subquery on `pending_uploads` into a `NOT NULL` column, so an unusable key yields `NULL` and aborts the whole order. The item's later use of the same key binds it directly. After the inserts, one claim update runs per unique key.
+- **Usable key:** exists in R2, is unclaimed, is inside the 48h window, has the `purpose` of the field it is sent in (a raw key may double as `display` only if browsers can show its type), and appears in one item only.
 - **Snapshot:** `config_snapshot_json` is written once and never updated.
-- **Webhook:** verify the signature on the raw body and that the amount matches `total_ils`, then `UPDATE orders SET payment_status = 'paid', payment_ref = ?, paid_at = ? WHERE id = ? AND payment_status = 'pending_payment'`. Only the request that changes a row sends mail, which also covers concurrent duplicates.
 - **Email media:** `order_thumb` (compressed JPEG, well under 100KB) is embedded inline (CID) so it never breaks later. Only the high-res image (`display_object_key`) is linked, with an HMAC-SHA256 signed URL valid for 14 days, and it always remains accessible in `/admin` while the order's files exist. The raw file is never attached.
+
+### Order contract
+
+`POST /api/orders` takes the customer's details, the total they were shown, and 1 to 20 items: `objectKeys`, `sizeId`, `frame`, `selectedFiguresCount`, `notes`. The schema is strict and lives in `shared/`, together with the item limit, which the cart enforces too. Requests are rate-limited per IP.
+
+- **Price:** the server recomputes everything from the current `site_config`. If its total differs from the one shown, it answers `PRICE_CHANGED` and writes nothing; the customer confirms the new total. The client's number is only compared, never stored.
+- **Notes:** `notes` in the cart and API, `item_notes` in D1, at most `MAX_ITEM_NOTES_LENGTH`. Checkout has no general note; `customer_notes` stays empty.
+- **Order number:** `SB-<year>-` and 6 random characters without `0 O 1 I`.
+- **Same request again** (double tap, lost reply, return from payment): the server recognises it by the photo keys it holds and a hash of the validated request, so no client id is needed. The open order is reused while it is `pending_payment` and unflagged, and only a new payment page is created.
+- **Changed cart, details or prices:** open orders holding any of these photos are replaced. In the same batch, first `UPDATE ... SET payment_status = 'cancelled' WHERE id = ? AND payment_status = 'pending_payment'`, then the claim check also accepts keys held by an order that is now `cancelled`, was never paid and is not flagged. If a payment callback won the race, the update matches nothing and that order's keys stay unusable, so a cart that reuses any of its photos aborts as a whole with `ALREADY_ORDERED`. A paid order is never overwritten.
+
+### Payment contract
+
+- **Boundary:** `PaymentAdapter` creates a payment, verifies a callback on its raw body, and can ask the provider for a payment's status. Callback and status both return one normalised result: order, reference, amount, outcome. No other code sees provider formats.
+- **Proof of payment** is a verified callback or a server-to-server status answer. The browser coming back from the payment page proves nothing.
+- **Paid:** `UPDATE orders SET payment_status = 'paid', payment_ref = ?, paid_at = ? WHERE id = ? AND payment_status = 'pending_payment'`, and only if the amount matches `total_ils` and no other order has this reference. The same batch creates the two `order_emails` rows, so a paid order always knows which mail it owes.
+- **Declined or cancelled:** nothing is written, so a late one can never undo a paid order; an open order can be paid again. `failed` is not used.
+- **Money that does not fit** (order already cancelled, wrong amount, second payment with another reference): never dropped silently. The callback is acknowledged, the order is flagged in `payment_issue`, its payment status is unchanged, and `/admin` *(Phase 5)* shows it. A flagged order that is not paid gets no mail, is never reused, replaced or cleaned up, and the customer is told not to pay again. A repeat of the same reference is an ordinary duplicate.
+- **Order status:** a read-only endpoint that accepts only the unguessable order `id`, never the `SB-...` number, is rate-limited and `no-store`, and returns nothing personal: order number, payment status, total, receipt reference and whether the payment needs attention. An unknown id is a plain 404.
+- **Closing the loop in the browser:** before leaving for the payment page, the browser stores the open order's id and its items' `objectKeys.raw`. On return, or on the next visit if the tab was closed, it asks for the status and, once paid, removes exactly those items. Anything added since stays in the cart. The confirmation page asks for 40 seconds and then offers to check again, clearing nothing. The return address carries the id after `#`, which never reaches a server log.
+- **Production:** the provider's page must expire long before the 30 days after which an unpaid order is cancelled and its photos are deleted.
 
 ## 4. Errors, failures and recovery
 
@@ -118,25 +150,38 @@ For non-HEIC files no second copy is uploaded: `display_object_key` equals `raw_
 ```
 Upload fails (network, type, size)
   -> no order possible. Item shows the error, user retries or replaces the file
-  -> partial success (raw ok, thumb failed): leftovers stay unclaimed -> cleanup
+  -> partial success: nothing enters the cart, a retry sends only the missing parts
+  -> replaced or abandoned: leftovers stay unclaimed -> cleanup
 
 Cart upload older than the grace window (SPEC §4: 48h)
   -> POST /api/orders returns UPLOAD_EXPIRED naming the item
   -> nothing is written. User re-adds the photo
 
 Double submit of the same cart
-  -> first order claims the keys, second batch aborts -> error, no duplicate
+  -> first order claims the keys, second batch aborts -> no duplicate order
 
-Payment abandoned
+Customer leaves the payment page and comes back
+  -> same cart: same order, new payment
+  -> changed cart: old order cancelled and its photos moved, only while it is still pending_payment
+
+Payment abandoned for good
   -> order stays pending_payment, its files stay claimed
   -> after 30 days: cancelled and files deleted (cleanup path B)
 
-Double webhook
-  -> first updates the row and sends mail. Later ones match 0 rows -> 200, no mail
+Tab closed after paying, or callback lost
+  -> callback or the scheduled status check marks the order paid
+  -> next visit asks for the status and clears that order's items
 
-Email delivery fails
-  -> caught per recipient, email_*_status = failed + email_last_error
-  -> webhook still returns 200. Admin sees the failure
+Double callback
+  -> first updates the row and starts the mail. Same reference again -> 200, no mail
+
+Payment for a cancelled order, or a wrong amount
+  -> 200, payment_issue set, no work starts. Admin sees it
+
+Email delivery fails, or the Worker stops between "paid" and "sent"
+  -> order stays paid, callback still returns 200
+  -> per recipient, in order_emails: failed (or still pending), attempts, next_retry_at, last_error
+  -> the scheduled job retries for 24h after paid_at, then admin sees the failure
 
 Anonymous access to private-orders/*
   -> no session and no valid signature -> error envelope, R2 is never read
@@ -144,7 +189,7 @@ Anonymous access to private-orders/*
 
 ### File cleanup
 
-`POST /api/admin/cleanup-orphans` (admin session), later also a Cron Trigger calling the same function. It runs two separate steps, each deleting at most 1000 keys per call.
+`cleanupOrphans()` is called by the scheduled job. It runs two separate steps, each deleting at most 1000 keys per call.
 
 ```
 Path A - abandoned uploads
@@ -154,17 +199,29 @@ Path A - abandoned uploads
 
 Path B - abandoned orders
   UPDATE orders SET payment_status = 'cancelled'
-    WHERE payment_status = 'pending_payment' AND created_at older than 30 days
-  -> select pending_uploads rows claimed by cancelled, never paid (paid_at IS NULL) orders older than 30 days
+    WHERE payment_status = 'pending_payment' AND payment_issue IS NULL AND created_at older than 30 days
+  -> select pending_uploads rows claimed by cancelled, never paid (paid_at IS NULL), unflagged orders older than 30 days
   -> delete those keys (raw, display, thumb) from R2
   -> delete those rows
 ```
 
-- **It never lists the bucket.** Only keys tracked in `pending_uploads` can be deleted, so dev emails, gallery files and files of live or paid orders are out of reach.
+- **It never lists the bucket.** Only keys tracked in `pending_uploads` can be deleted, so `_dev-emails/`, `_dev-payments/`, gallery files and files of live or paid orders are out of reach.
 - Path A cannot race an order: claiming requires a row inside the window (`created_at >= now - 48h`), cleanup requires one older by a further 5 minutes, and both use server time.
 - Path B cannot race the webhook: both are conditional updates from `pending_payment`, so only one wins.
 - **Retries:** rows are deleted only after R2 succeeds. A failed delete leaves them, and the next run selects them again (for path B, by the order already being `cancelled`).
-- Local Cron does not fire on its own: request `/cdn-cgi/local/scheduled` on the `wrangler dev` port.
+
+### Scheduled job
+
+One hourly Cron Trigger. Each duty fails on its own without stopping the others:
+
+1. `cleanupOrphans()`.
+2. Ask the payment provider about orders that have been `pending_payment` for 10 minutes to 48 hours, and apply the answer through the same paid rule.
+3. Send mail that is due, up to 24 hours after payment. A conditional update claims each mail for 5 minutes first, so the callback and the job never send the same one. Delivery is at least once: a crash between sending and recording can repeat a mail.
+4. Delete expired `rate_limits` rows.
+
+`POST /api/admin/cleanup-orphans` *(Phase 5)* is only a manual trigger for the cleanup. **Launch gate:** the site does not go live until this job has run in production.
+
+Local Cron does not fire on its own: `npm run cron:local` runs the job once, and `-- --hours=2` runs it as if two hours had passed.
 
 ## 5. Security and storage
 
@@ -173,6 +230,7 @@ Path B - abandoned orders
 | `public-gallery/*` | anyone, through the Worker | admin |
 | `private-orders/*` | valid signature, issued in an admin session, an order email, or to the uploader for the thumbnail | customer upload |
 | `private-orders/_dev-emails/*` | same as above | `ConsoleEmailAdapter`, local only |
+| `private-orders/_dev-payments/*` | the mock adapter only; never linked | `MockPaymentAdapter`, local only |
 
 The bucket has no public access.
 
@@ -196,9 +254,24 @@ Admin links are issued per order view and last 15 minutes; email links last 14 d
 
 ### Storefront gallery
 
-The gallery pairs are static assets in `frontend/public/gallery/`, imported once by `scripts/seed-gallery-from-csv.mjs`. Every page reads them through `frontend/src/content/gallery.ts`, the one place to change when `gallery_items` takes over in Phase 5.
+**One source at a time, never merged.** Today the only source is static: `frontend/public/gallery/`, imported once by `scripts/seed-gallery-from-csv.mjs` and read through the constant in `frontend/src/content/gallery.ts`.
 
-### Admin
+*(Phase 5)* D1 and R2 take over completely. That needs a `gallery_items` migration (no title, a description for each of the two images, image dimensions), a public read endpoint, loading and failure states on the pages that use the constant today, an import of the existing pairs, and removal of the static copies.
+
+### Browser state
+
+Everything is in `localStorage`, every access is guarded, and the site works without it.
+
+| Key | Content | Cleared by |
+| --- | --- | --- |
+| `shira.cart` | versioned items: object keys, signed thumbnail link, `uploadedAt`, options, notes. Never files or prices | the customer, or a paid order for its own items only |
+| `shira.theme` | light or dark, only after an explicit choice | - |
+| `shira.a11y` | accessibility settings | the reset button |
+| `shira.openOrder` | order `id` and its items' `objectKeys.raw` | once the order is paid or replaced |
+
+The cart recomputes prices from `/api/config`, syncs between tabs, and never overwrites data written by a newer version of the site. `/cart` and every dialog are browser history entries, so Back closes the top one.
+
+### Admin (Phase 5)
 
 ```
 login -> rate_limits check -> constant-time credential check -> random token
@@ -210,23 +283,22 @@ every /api/admin/* except login -> session middleware -> 401
 
 Enabled only when `ENVIRONMENT === "local"`; any other value, including unset, disables them:
 
-- `MockPaymentAdapter` and its routes. Otherwise anyone could mark orders paid.
-- `ConsoleEmailAdapter`. It logs to the terminal and, because a Worker has no filesystem, stores the HTML preview under `private-orders/_dev-emails/` and prints a signed link. The preview shows the inline thumbnail as a data URI. Customer text is HTML-escaped.
-- Dropping the cookie `Secure` flag, and then only for non-`https:` requests.
+- `MockPaymentAdapter` and its routes, which also need `PAYMENT_ADAPTER=mock` and answer 404 otherwise. Its page is served by the Worker, so no mock code reaches the frontend bundle.
+- `ConsoleEmailAdapter` also needs `EMAIL_ADAPTER=console`. `MOCK_EMAIL_FAIL=all|customer|artist` makes it fail, to test retries. It logs to the terminal and, because a Worker has no filesystem, stores the HTML preview under `private-orders/_dev-emails/` and prints a signed link. The preview shows the inline thumbnail as a data URI. Customer text is HTML-escaped.
+- Dropping the cookie `Secure` flag *(Phase 5)*, and then only for non-`https:` requests.
 
 Secrets come from `backend/.dev.vars` locally and Worker secrets in production. They never reach `frontend/` or `shared/`.
 
 ### Production edge
 
 - The payment webhook must not be challenged. Free-plan Bot Fight Mode cannot be skipped per path, so keep it off; other WAF or Super Bot Fight Mode rules need a Skip rule for `/api/payments/webhook`.
-- `TURNSTILE_SECRET_KEY` (optional): a reserved hook that, when set, protects `POST /api/uploads`.
-- The Worker's `scheduled()` handler calls the same cleanup function as the admin route.
+- Turnstile on `POST /api/uploads` is an option if uploads are abused. Not built.
 
 ## 6. Local development on Windows 10
 
 - **One state folder.** Run every local Wrangler command (`dev`, `d1 migrations apply --local`, `d1 execute --local`, `r2 object put --local`) with `backend/` as the working directory: a workspace script (`npm run <script> -w backend`) or `--cwd backend`. Never pass `--persist-to`. All D1 and R2 data then lives in `backend/.wrangler/state`.
 - **One origin.** All Worker routes sit under `/api/`, so one Vite proxy rule covers them and `SameSite=Strict` cookies work without CORS.
-- **LAN phone testing.** Run Vite with `--host`; `wrangler dev` stays on `127.0.0.1`. Redirect URLs from the Worker are relative so they work from the phone. Links in emails use a `PUBLIC_BASE_URL` variable, not the request's host.
+- **LAN phone testing.** Run Vite with `--host`; `wrangler dev` stays on `127.0.0.1`. Redirect URLs from the Worker are relative so they work from the phone. Links in emails use `PUBLIC_BASE_URL`, never the request's host; outside local it must be an https address, or the mail fails and is retried.
 - A LAN HTTP page is not a secure context: frontend code must not depend on `crypto.randomUUID`, `crypto.subtle`, service workers or the clipboard API.
 
 ### Worker configuration
@@ -258,10 +330,10 @@ binding = "STORAGE"
 
 | Package | May import | Must not import |
 | --- | --- | --- |
-| `frontend/` | `shared/`, React, HEIC decoder | `backend/`, Worker/D1/R2 types or modules |
+| `frontend/` | `shared/`, React, `react-router`, `zod`, HEIC decoder, bundled fonts | `backend/`, Worker/D1/R2 types or modules |
 | `backend/` | `shared/`, Hono, Workers types | `frontend/`, React, DOM APIs, Node built-ins |
 | `shared/` | pure TS libraries (Zod) | `frontend/`, `backend/`, platform or DOM APIs |
 
-`scripts/*.mjs` are the only place Node APIs are allowed. Application code never imports them.
+`scripts/` is the only place Node APIs are allowed (test helpers aside). Application code never imports them.
 
 `scripts/check-boundaries.mjs` enforces the import rules as part of `npm run typecheck`, and `scripts/check-logical-css.mjs` rejects left/right CSS in `frontend/`. DOM and Workers globals are rejected by each package's `tsconfig.json`.

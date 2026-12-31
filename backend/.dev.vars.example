@@ -7,3 +7,8 @@ SESSION_SECRET=local-only-session-secret-not-for-production
 WEBHOOK_SECRET=local-only-webhook-secret-not-for-production
 MEDIA_SIGNING_SECRET=local-only-media-secret-not-for-production
 PUBLIC_BASE_URL=http://localhost:5173
+# Mocks run only together with ENVIRONMENT=local.
+PAYMENT_ADAPTER=mock
+EMAIL_ADAPTER=console
+# Makes the console email adapter fail: all, customer or artist. Empty means none.
+MOCK_EMAIL_FAIL=

@@ -1,12 +1,13 @@
-import { calculateItemTotal, MAX_ITEM_NOTES_LENGTH, type SiteConfig } from '@shira/shared';
+import { calculateItemTotal, MAX_ITEM_NOTES_LENGTH, MAX_ITEMS_PER_ORDER, type SiteConfig } from '@shira/shared';
 import { useEffect, useState, type FormEvent } from 'react';
 import { Link, useLocation, useNavigate } from 'react-router';
-import { cartStore } from '../cart/useCart';
+import { cartStore, useCart } from '../cart/useCart';
 import { PHOTO_REVIEW_SHORT } from '../content/photo-review';
 import { announce } from '../ui/announcer';
 import { BidiText, Ltr, Price } from '../ui/BidiText';
 import { Button } from '../ui/Button';
 import { Banner } from '../ui/feedback';
+import { useWaiting } from '../ui/useWaiting';
 import { FigureStepper } from './FigureStepper';
 import { FrameSwatch } from './FrameSwatch';
 import { OptionGroup } from './OptionGroup';
@@ -27,22 +28,11 @@ function stageLabel(state: SubmissionState): string | null {
   return null;
 }
 
-/** True until the unix second `at`, then renders once more. */
-function useWaiting(at: number | undefined) {
-  const [, rerender] = useState(0);
-  const remaining = at === undefined ? 0 : at * 1000 - Date.now();
-  useEffect(() => {
-    if (at === undefined) return;
-    const timer = setTimeout(() => rerender((count) => count + 1), Math.max(0, at * 1000 - Date.now()) + 50);
-    return () => clearTimeout(timer);
-  }, [at]);
-  return remaining > 0;
-}
-
 export function OrderForm({ config: { pricing, contact } }: { config: SiteConfig }) {
   const location = useLocation();
   const navigate = useNavigate();
   const { state, submit, cancel, reset } = useSubmission();
+  const cartIsFull = useCart().items.length >= MAX_ITEMS_PER_ORDER;
 
   const [photo, setPhoto] = useState<File | null>(null);
   const [sizeId, setSizeId] = useState<string | null>(null);
@@ -73,7 +63,8 @@ export function OrderForm({ config: { pricing, contact } }: { config: SiteConfig
 
   async function addToCart(event: FormEvent) {
     event.preventDefault();
-    if (busy || waiting) return;
+    // Checked before anything is uploaded.
+    if (busy || waiting || cartIsFull) return;
 
     const next: Errors = {
       photo: photo ? null : (errors.photo ?? 'בחרו תמונה כדי להמשיך.'),
@@ -197,6 +188,13 @@ export function OrderForm({ config: { pricing, contact } }: { config: SiteConfig
 
       {/* While typing on a phone, the bar leaves its fixed place so the keyboard cannot push it over the text. */}
       <div className="sticky bottom-0 z-5 -mx-4 self-end border-t border-hairline bg-paper px-4 pt-3 pb-[max(0.75rem,env(safe-area-inset-bottom))] group-has-[textarea:focus]/form:static lg:top-24 lg:bottom-auto lg:mx-0 lg:self-start lg:rounded-sm lg:border lg:border-control lg:p-6">
+        {cartIsFull ? (
+          <div className="mb-3">
+            <Banner tone="notice">
+              אפשר להזמין עד <Ltr>{MAX_ITEMS_PER_ORDER}</Ltr> דיוקנאות בהזמנה אחת. השלימו את ההזמנה הזו, ואחריה אפשר לפתוח חדשה.
+            </Banner>
+          </div>
+        ) : null}
         {failure?.kind === 'system' ? (
           <div className="mb-3">
             <Banner>{failure.message}</Banner>
@@ -214,7 +212,7 @@ export function OrderForm({ config: { pricing, contact } }: { config: SiteConfig
           זמן הכנה: <BidiText>{contact.turnaroundText}</BidiText>. איסוף עצמי בחולון.
         </p>
         <div className="mt-2 flex gap-3 lg:mt-4">
-          <Button type="submit" aria-disabled={busy || waiting} className="grow">
+          <Button type="submit" aria-disabled={busy || waiting || cartIsFull} className="grow">
             {label ? <BidiText>{label}</BidiText> : failure?.kind === 'system' ? 'ניסיון נוסף' : 'הוסף לעגלה'}
           </Button>
           {busy ? (

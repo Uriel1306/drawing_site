@@ -1,3 +1,4 @@
+import { MAX_ITEMS_PER_ORDER } from '@shira/shared';
 import { cartItemSchema, type CartItem } from './schema';
 import { loadCart, saveCart, type StorageLike } from './storage';
 
@@ -49,6 +50,13 @@ export function createCartStore(storage: StorageLike | null) {
     publish({ items, notice: current.notice === 'reset' ? null : current.notice });
   }
 
+  function removeAll(rawKeys: string[]) {
+    change((items) => {
+      const rest = items.filter((item) => !rawKeys.includes(item.objectKeys.raw));
+      return rest.length === items.length ? items : rest;
+    });
+  }
+
   snapshot = read();
 
   return {
@@ -59,19 +67,15 @@ export function createCartStore(storage: StorageLike | null) {
         listeners.delete(listener);
       };
     },
-    /** Adding the same upload twice changes nothing. */
-    add(item: CartItem) {
+    /** Adding the same upload twice changes nothing. False when the cart is full. */
+    add(item: CartItem): boolean {
       const parsed = cartItemSchema.parse(item);
-      change((items) =>
-        items.some((other) => other.objectKeys.raw === parsed.objectKeys.raw) ? items : [...items, parsed],
-      );
+      const isInCart = (items: CartItem[]) => items.some((other) => other.objectKeys.raw === parsed.objectKeys.raw);
+      change((items) => (isInCart(items) || items.length >= MAX_ITEMS_PER_ORDER ? items : [...items, parsed]));
+      return isInCart(snapshot.items);
     },
-    remove(rawKey: string) {
-      change((items) => {
-        const rest = items.filter((item) => item.objectKeys.raw !== rawKey);
-        return rest.length === items.length ? items : rest;
-      });
-    },
+    remove: (rawKey: string) => removeAll([rawKey]),
+    removeAll,
     /** Call when another tab wrote to storage. */
     syncFromStorage() {
       if (!memoryOnly) publish(read());

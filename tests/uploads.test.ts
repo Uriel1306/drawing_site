@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import app from '../backend/src/index';
+import { app } from '../backend/src/app';
 import { MAX_UPLOAD_BYTES, UPLOAD_GRACE_SECONDS, uploadResponseSchema } from '../shared/src';
 import { filled, ftyp, JPEG, PNG, text, WEBP } from './helpers/bytes';
 import { createTestDb } from './helpers/d1';

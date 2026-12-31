@@ -49,17 +49,18 @@
 - **שמורת Snapshot (חובה):** בעת יצירת הזמנה, השרת מחשב מחדש את המחירים (מתעלם ממחיר מהלקוח) ושומר עותק קשיח (`config_snapshot_json` + שדות Snapshot ב-`order_items`). עדכון עתידי ב-`/admin` לא משנה הזמנות עבר.
 
 ## 4. סכמת מסד נתונים (D1)
-7 טבלאות:
+8 טבלאות:
 1. `site_config` (`id=1`, `sizes_json`, `frames_json`, `extra_figure_fee_ils`, `max_figures_per_image`, `business_phone`, `business_email`, `whatsapp_url`, `turnaround_text`, `updated_at`)
-2. `orders` (`id`, `order_number` בפורמט `SB-2026-XXXXXX`, `payment_status`, `fulfillment_status`, פרטי לקוח, `subtotal_ils`, `total_ils`, `config_snapshot_json`, `payment_provider`, `payment_ref UNIQUE`, `email_customer_status`, `email_studio_status`, `email_last_error`, `created_at`, `paid_at`)
-   - `payment_status`: `pending_payment` / `paid` / `failed` / `cancelled`
+2. `orders` (`id`, `order_number` בפורמט `SB-2026-XXXXXX`, `payment_status`, `fulfillment_status`, פרטי לקוח, `subtotal_ils`, `total_ils`, `config_snapshot_json`, `payment_provider`, `payment_ref UNIQUE`, `payment_session_ref`, `payment_issue` (סימון תשלום חריג לטיפול ידני), `receipt_ref`, `receipt_url`, `request_hash`, `created_at`, `paid_at`)
+   - `payment_status`: `pending_payment` / `paid` / `failed` / `cancelled` (`failed` אינו בשימוש ב-MVP: כרטיס שנדחה משאיר את ההזמנה ב-`pending_payment` לניסיון נוסף)
    - `fulfillment_status`: `new` / `in_progress` / `awaiting_approval` / `ready_for_pickup` / `completed` / `cancelled`
-   - פרטי לקוח: `customer_first_name`, `customer_email`, `customer_phone` (חובה); `customer_last_name`, `customer_notes` (רשות)
-3. `order_items` (`id`, `order_id FK`, שדות Snapshot למידה/מסגרת/מחיר, `figures_count`, `item_total_ils`, `raw_object_key`, `display_object_key` (זהה ל-raw כשאינו `HEIC`), `thumb_object_key`; ב-Phase 4 תתווסף במיגרציה חדשה `item_notes` — הערת הלקוח לציור, עד `MAX_ITEM_NOTES_LENGTH` תווים)
+   - פרטי לקוח: `customer_first_name`, `customer_email`, `customer_phone` (חובה); `customer_last_name` (רשות); `customer_notes` נשאר ריק — ההערות הן לכל דיוקן
+3. `order_items` (`id`, `order_id FK`, שדות Snapshot למידה/מסגרת/מחיר, `figures_count`, `item_total_ils`, `raw_object_key`, `display_object_key` (זהה ל-raw כשאינו `HEIC`), `thumb_object_key`, `item_notes` — הערת הלקוח לציור, עד `MAX_ITEM_NOTES_LENGTH` תווים)
 4. `pending_uploads` (`object_key PK`, `content_type`, `size_bytes`, `purpose`: `order_raw` / `order_display` / `order_thumb`, `claimed_by_order_id`, `created_at`) — קבצים שלא שויכו להזמנה תוך 48 שעות אינם קבילים להזמנה ונמחקים בניקוי יתומים
 5. `gallery_items` (`id`, `title`, `alt_text`, `original_object_key`, `drawing_object_key`, `size_label`, `show_in_gallery`, `show_in_carousel`, `sort_order`, `created_at`) — פריטים שינוהלו מ-`/admin`. עד Phase 5 הגלריה והקרוסלה מוצגות מקבצים סטטיים (`frontend/public/gallery/`) שיובאו מקובץ ה-CSV של בעלת העסק בלבד
 6. `admin_sessions` (`token_hash PK`, `email`, `expires_at`, `created_at`)
-7. `rate_limits` (`key PK`, `window_start`, `count`) — הגבלת קצב (התחברות אדמין והעלאות)
+7. `rate_limits` (`key PK`, `window_start`, `count`) — הגבלת קצב (התחברות אדמין, העלאות, הזמנות ובדיקת סטטוס)
+8. `order_emails` (`order_id` + `recipient PK`: `customer` / `artist`, `status`, `attempts`, `next_retry_at`, `last_error`, `sent_at`) — מעקב נפרד לכל נמען
 
 ## 5. עיבוד תמונה בצד לקוח (`HEIC` + Thumbnail)
 - העלאה חובה (`<= 20MB`, פורמטים: `jpg, jpeg, png, webp, heic, heif`). כשל/פורמט לא נתמך/משקל חורג = **Hard Stop**.
@@ -81,8 +82,8 @@
 - `/cart` (Drawer) — פירוט מחירים לכל פריט בנפרד, מחיקה (עם `ConfirmDialog`), ללא עריכת פריט, Sticky Summary במובייל. נשמרת ב-`localStorage` ללא מחירים וללא קבצים; פריט שתמונתו פגה (48 שעות) או שהאפשרות שלו הוסרה מה-config לא נכלל בסכום וחוסם מעבר לתשלום
 - תפריט נגישות בכותרת (ללא ספק חיצוני): גודל טקסט, ניגודיות גבוהה, גווני אפור, קו תחתון לקישורים, עצירת אנימציות ואיפוס; נשמר ב-`localStorage`
 - `/faq`, `/privacy`, `/terms`, `/accessibility` — עמודי מידע בעברית, מסומנים כטיוטה עד אישור בעלת העסק
-- `/checkout` — פרטי לקוח, איסוף עצמי מחולון בלבד, העברה ל-`PaymentAdapter` (ללא איסוף פרטי אשראי באתר)
-- `/order-confirmation` — מסך אישור קצר עם מספר הזמנה בלבד (ללא כפתור וואטסאפ וללא אזור אישי)
+- `/checkout` — פרטי לקוח (שם פרטי, נייד ישראלי, מייל; שם משפחה רשות), אישור תקנון חובה, איסוף עצמי מחולון בלבד, העברה ל-`PaymentAdapter` (ללא איסוף פרטי אשראי באתר)
+- `/order-confirmation` — מצב המתנה עד שהשרת מאשר את התשלום, ואז מסך אישור קצר עם מספר הזמנה, סכום ואסמכתת קבלה. אחרי 40 שניות ללא אישור מוצג "בדיקה מחדש" והעגלה נשמרת (ללא כפתור וואטסאפ וללא אזור אישי)
 - `/admin` (אימייל + סיסמה קבועה מ-`.dev.vars`/Secrets ב-`HttpOnly; SameSite=Strict` + `timingSafeEqual` + Rate Limit):
   - **דגל `Secure` בעוגיית הסשן:** מופעל תמיד ב-Production, ומוסר רק כשמוגדר במפורש `ENVIRONMENT=local` ב-`backend/.dev.vars` והבקשה אינה `https:` (מאפשר בדיקה מהטלפון על HTTP ברשת הביתית `192.168.1.x` בלי לפתוח פרצה ב-Production).
   1. הזמנות אחרונות + שינוי `fulfillment_status` (עם `ConfirmDialog` ל-`cancelled`/`completed`) + חיווי כשל מייל
@@ -99,9 +100,11 @@
 
 ## 7. שמורות API ותשלום
 - **תנאי מוקדם להזמנה:** כל `raw_object_key`, `display_object_key` ו-`thumb_object_key` חייבים להיות קיימים ב-`pending_uploads` וב-R2 לפני יצירת `pending_payment`.
-- **כמות דמויות:** כל פריט ב-`POST /api/orders` כולל `selectedFiguresCount` בלבד — הבחירה הידנית של הלקוח, מספר שלם `1..max_figures_per_image` לפי ה-config הנוכחי. הסכמה קשיחה (strict): שדה לא מוכר נדחה ב-`VALIDATION_FAILED`. השרת מעביר אותו ל-`calculateItemTotal()` ושומר ב-`figures_count`.
+- **כמות דמויות:** שדה הכמות היחיד בכל פריט ב-`POST /api/orders` הוא `selectedFiguresCount` — הבחירה הידנית של הלקוח, מספר שלם `1..max_figures_per_image` לפי ה-config הנוכחי. הסכמה קשיחה (strict): `notes` לפריט מותר, ושדה לא מוכר נדחה ב-`VALIDATION_FAILED`. עד 20 פריטים בהזמנה. השרת מעביר אותו ל-`calculateItemTotal()` ושומר ב-`figures_count`.
+- **שינוי מחיר:** אם הסכום שחושב בשרת שונה מהסכום שהוצג ללקוח — `PRICE_CHANGED`, דבר לא נשמר, והלקוח מאשר את הסכום החדש.
+- **תשלום חוזר, תשלום חריג וסגירת הדף אחרי תשלום:** לפי `docs/ARCHITECTURE.md` §3 (Payment contract).
 - **Idempotency ב-Webhook:** `POST /api/payments/webhook` מאמת חתימה; אם ההזמנה כבר `paid` מחזיר `200 OK` ללא שליחה חוזרת של מיילים.
-- **כשל מייל לא מפיל Webhook:** שגיאה בשליחה נרשמת ב-`email_*_status = 'failed'` ו-`email_last_error` ב-D1, ומוצגת באדמין.
+- **כשל מייל לא מפיל Webhook:** שגיאה בשליחה נרשמת ב-`order_emails` לכל נמען בנפרד. משימה מתוזמנת מנסה שוב במשך 24 שעות, ואחר כך הכשל מוצג באדמין.
 - **מיילים (ללקוח ולסטודיו):** `order_thumb` (JPEG דחוס, הרבה מתחת ל-100KB) מוטמע inline (`CID`) כדי שלא יישבר בעתיד; רק ה-High-Res (`display_object_key`) מקושר ב-URL חתום `HMAC-SHA256` ל-14 יום, ותמיד נגיש ב-`/admin`. לעולם לא מצרפים את קובץ המקור (עד 20MB). ללא כפתור וואטסאפ.
 - **ניקוי קבצים (שני מסלולים נפרדים, ללא סריקת `private-orders/`):**
   - קבצים ב-`pending_uploads` שלא שויכו להזמנה ומעל 48 שעות — נמחקים.

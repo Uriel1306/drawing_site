@@ -10,7 +10,7 @@ export type LoadResult =
   | { status: 'newer' | 'blocked' };
 
 /** Even reading the `localStorage` property throws when the browser blocks storage. */
-export function browserStorage(): StorageLike | null {
+export function browserStorage(): Storage | null {
   try {
     return window.localStorage;
   } catch {

@@ -1,4 +1,4 @@
-type Operation = 'put' | 'delete';
+type Operation = 'put' | 'delete' | 'head';
 
 interface StoredObject {
   bytes: Uint8Array<ArrayBuffer>;
@@ -25,7 +25,18 @@ export function createTestR2() {
       reads.push(key);
       const object = objects.get(key);
       if (!object) return null;
-      return { body: new Blob([object.bytes]).stream(), size: object.bytes.length, httpMetadata: object.httpMetadata };
+      const blob = new Blob([object.bytes]);
+      return {
+        body: blob.stream(),
+        size: object.bytes.length,
+        httpMetadata: object.httpMetadata,
+        arrayBuffer: () => blob.arrayBuffer(),
+        text: () => blob.text(),
+      };
+    },
+    async head(key: string) {
+      maybeFail('head');
+      return objects.has(key) ? { key } : null;
     },
     async delete(keys: string | string[]) {
       maybeFail('delete');

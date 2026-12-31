@@ -2,9 +2,8 @@ import { MAX_UPLOAD_BYTES, UPLOAD_RULES, uploadPurposeSchema } from '@shira/shar
 import { Hono } from 'hono';
 import { bodyLimit } from 'hono/body-limit';
 import { HttpError } from '../errors';
-import { resolveClientIp } from '../lib/client-ip';
+import { enforceRateLimit } from '../lib/enforce-rate-limit';
 import { sniffContentType } from '../lib/magic-bytes';
-import { checkRateLimit } from '../lib/rate-limit';
 import { nowSeconds } from '../lib/time';
 import { storeUpload } from '../services/uploads';
 
@@ -21,12 +20,7 @@ const invalid = (field: string, message: string) =>
 export const uploads = new Hono<{ Bindings: Env }>().post(
   '/',
   async (c, next) => {
-    const key = `upload:${resolveClientIp(c.req.raw.headers, c.env.ENVIRONMENT)}`;
-    const limit = await checkRateLimit(c.env.DB, key, UPLOADS_PER_WINDOW, WINDOW_SECONDS);
-    if (!limit.allowed) {
-      c.header('Retry-After', String(limit.retryAfterSeconds));
-      throw new HttpError(429, 'RATE_LIMITED', 'Too many uploads, try again later');
-    }
+    await enforceRateLimit(c, 'upload', UPLOADS_PER_WINDOW, WINDOW_SECONDS);
     await next();
   },
   bodyLimit({
