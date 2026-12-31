@@ -12,11 +12,15 @@
 - **Verify:** `npm run db:migrate:local && npm run db:seed:local && npm run typecheck && npm run build` + `GET /api/config` מחזיר את ה-Seed המלא.
 
 ## Phase 1 — מנוע משותף, אחסון וחתימת `HMAC-SHA256`
-- [ ] כתיבת פונקציה טהורה `calculateItemTotal()` ו-Schemas לוולידציה ב-`shared/` (תמחור + פרטי עסק).
-- [ ] מימוש `POST /api/uploads` ב-`backend/` (שמירה ב-`private-orders/`, בדיקת `<= 20MB` וסוג קובץ לפי תוכן, `purpose`: `order_raw` / `order_display` / `order_thumb`, רישום ב-`pending_uploads`).
-- [ ] מימוש עזר חתימת קישורים פרטיים עם `HMAC-SHA256` (`crypto.subtle`) ונתיב `GET /api/media/private/:key?exp=...&sig=...` (בדיקת תפוגה, זמן קבוע, וקידומת `private-orders/` בלבד).
-- [ ] מימוש פונקציית ניקוי קבצים ב-Worker (שני המסלולים ב-`docs/ARCHITECTURE.md` §4) + unit tests. הנתיב ייחשף ב-Phase 5.
-- **Verify:** `vitest` עובר על `calculateItemTotal()`, גבול `max_figures = 5`, דחיית קובץ חורג/פורמט לא נתמך, אימות/דחיית קישור `HMAC` פג-תוקף או מזויף, ושני מסלולי הניקוי (כולל ניסיון חוזר אחרי כשל מחיקה).
+- [x] כתיבת פונקציה טהורה `calculateItemTotal()` ו-Schemas לוולידציה ב-`shared/` (תמחור + פרטי עסק).
+- [x] מימוש `POST /api/uploads` ב-`backend/` (שמירה ב-`private-orders/`, בדיקת `<= 20MB` וסוג קובץ לפי תוכן, `purpose`: `order_raw` / `order_display` / `order_thumb`, רישום ב-`pending_uploads`).
+- [x] מימוש עזר חתימת קישורים פרטיים עם `HMAC-SHA256` (`crypto.subtle`) ונתיב `GET /api/media/private/:key?exp=...&sig=...` (בדיקת תפוגה, זמן קבוע, וקידומת `private-orders/` בלבד).
+- [x] מימוש פונקציית ניקוי קבצים ב-Worker (שני המסלולים ב-`docs/ARCHITECTURE.md` §4) + unit tests. הנתיב ייחשף ב-Phase 5.
+- [x] `shared/`: enums סטטוס, קבועי וסכמות העלאה, הרחבת `ERROR_CODES`.
+- [x] כללי העלאה לפי `purpose` (magic bytes; `order_display`/`order_thumb` ללא HEIC; thumb `< 100KB`) + Rollback ל-R2 כשה-`INSERT` נכשל.
+- [x] עזר `rate_limits` משותף (60 העלאות / 15 דקות ל-IP).
+- [x] `GET /api/media/public/:key` (`public-gallery/` בלבד).
+- **Verify:** `npm test && npm run typecheck && npm run build`; `vitest` מכסה Rollback, Rate Limit, ניסיונות traversal במפתחות, `calculateItemTotal()`, גבול `max_figures = 5`, דחיית קובץ חורג/פורמט לא נתמך, אימות/דחיית קישור `HMAC` פג-תוקף או מזויף, ושני מסלולי הניקוי (כולל ניסיון חוזר אחרי כשל מחיקה).
 
 ## Phase 2 — Vision Pipeline בצד לקוח + `HEIC` דינמי + סקריפט כיול
 - [ ] הוספת המרת `HEIC`/`HEIF` מותנית בטעינה דינמית (`import()`) לפי MIME או סיומת קובץ (`.heic`/`.heif`) + יצירת Thumbnail (הרבה מתחת ל-100KB) ו-JPEG `order_display` ל-`HEIC` ב-`frontend/`.

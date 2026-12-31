@@ -32,3 +32,5 @@ export const siteConfigSchema = z.object({
 });
 
 export type SiteConfig = z.infer<typeof siteConfigSchema>;
+export type Pricing = z.infer<typeof pricingSchema>;
+export type Size = z.infer<typeof sizeSchema>;

@@ -1,6 +1,18 @@
 import { z } from 'zod';
 
-export const ERROR_CODES = ['VALIDATION_FAILED', 'NOT_FOUND', 'CONFIG_UNAVAILABLE', 'INTERNAL'] as const;
+export const ERROR_CODES = [
+  'VALIDATION_FAILED',
+  'NOT_FOUND',
+  'CONFIG_UNAVAILABLE',
+  'INTERNAL',
+  'FILE_TOO_LARGE',
+  'UNSUPPORTED_FORMAT',
+  'RATE_LIMITED',
+  'UNAUTHORIZED',
+  'UPLOAD_EXPIRED',
+  'PRICE_CHANGED',
+  'PAYMENT_FAILED',
+] as const;
 
 export type ErrorCode = (typeof ERROR_CODES)[number];
 

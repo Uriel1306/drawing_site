@@ -89,7 +89,7 @@ For non-HEIC files no second copy is uploaded: `display_object_key` equals `raw_
 
 ### Server-side guarantees
 
-- **Uploads:** the server checks size and the file's leading bytes (not the client's MIME or name) and generates the object key.
+- **Uploads:** the server checks size and the file's leading bytes (not the client's MIME or name) and generates the object key. 60 requests per 15 minutes per IP (`CF-Connecting-IP`). If the D1 insert fails, the R2 object is deleted.
 - **Claiming:** one D1 batch. A batch rolls back when a statement errors, but not when an `UPDATE` matches no rows. The Worker first reduces all keys in the order to a unique set (for non-HEIC, raw and display are one key). Each unique key is checked exactly once, where it is first inserted into `order_items`: through a subquery on `pending_uploads` (`unclaimed AND inside the grace window`) into a `NOT NULL` column, so an unusable key yields `NULL` and aborts the whole order. Later uses of the same key bind it directly. After the inserts, one claim update runs per unique key.
 - **Snapshot:** `config_snapshot_json` is written once and never updated.
 - **Webhook:** verify the signature on the raw body and that the amount matches `total_ils`, then `UPDATE orders SET payment_status = 'paid', payment_ref = ?, paid_at = ? WHERE id = ? AND payment_status = 'pending_payment'`. Only the request that changes a row sends mail, which also covers concurrent duplicates.
@@ -143,20 +143,20 @@ Anonymous access to private-orders/*
 
 ```
 Path A - abandoned uploads
-  select pending_uploads rows: claimed_by_order_id IS NULL AND older than 48h
+  select pending_uploads rows: claimed_by_order_id IS NULL AND older than 48h + 5min margin
   -> delete those keys from R2
   -> delete those rows WHERE claimed_by_order_id IS NULL
 
 Path B - abandoned orders
   UPDATE orders SET payment_status = 'cancelled'
     WHERE payment_status = 'pending_payment' AND created_at older than 30 days
-  -> select pending_uploads rows claimed by cancelled orders
+  -> select pending_uploads rows claimed by cancelled, never paid (paid_at IS NULL) orders older than 30 days
   -> delete those keys (raw, display, thumb) from R2
   -> delete those rows
 ```
 
 - **It never lists the bucket.** Only keys tracked in `pending_uploads` can be deleted, so dev emails, gallery files and files of live or paid orders are out of reach.
-- Path A cannot race an order: claiming requires a row inside the window, cleanup requires one outside it, and both use server time.
+- Path A cannot race an order: claiming requires a row inside the window (`created_at >= now - 48h`), cleanup requires one older by a further 5 minutes, and both use server time.
 - Path B cannot race the webhook: both are conditional updates from `pending_payment`, so only one wins.
 - **Retries:** rows are deleted only after R2 succeeds. A failed delete leaves them, and the next run selects them again (for path B, by the order already being `cancelled`).
 - Local Cron does not fire on its own: request `/cdn-cgi/local/scheduled` on the `wrangler dev` port.
@@ -182,6 +182,10 @@ GET /api/media/private/:key?exp=<unix seconds>&sig=<hex>
 - `sig = HMAC-SHA256(MEDIA_SIGNING_SECRET, key + "\n" + exp)` via `crypto.subtle`, never covering the host. `:key` is URL-encoded on issue and decoded once on receipt.
 - Check in order, failing with the same error and without reading R2: `exp > now`; key starts with `private-orders/` with no `..`, `\` or empty segments; `crypto.subtle.verify` (constant-time). A missing secret fails closed.
 - Stream `env.STORAGE.get(key)` with the stored `Content-Type`, `Cache-Control: private, no-store`, `X-Content-Type-Options: nosniff` and `Content-Security-Policy: sandbox`.
+
+### Public media
+
+`GET /api/media/public/<key>` serves `public-gallery/*` only, with `Cache-Control: public, max-age=3600`, `nosniff` and `CSP: sandbox`. Anything else is 404 without reading R2.
 
 ### Admin
 
