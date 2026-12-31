@@ -10,5 +10,8 @@ PUBLIC_BASE_URL=http://localhost:5173
 # Mocks run only together with ENVIRONMENT=local.
 PAYMENT_ADAPTER=mock
 EMAIL_ADAPTER=console
+# Real mail: set EMAIL_ADAPTER=resend and fill in both. A resend.dev sender is refused when ENVIRONMENT=production.
+# RESEND_API_KEY=
+# EMAIL_FROM=
 # Makes the console email adapter fail: all, customer or artist. Empty means none.
 MOCK_EMAIL_FAIL=

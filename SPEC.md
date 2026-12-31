@@ -30,7 +30,7 @@
   - חובה לבדוק: תוקף (`exp > now`), השוואת חתימה בזמן קבוע, וקידומת `private-orders/` בלבד (למניעת path traversal), ואז להזרים ישירות מ-`env.STORAGE.get(key)`.
 - **Adapters (מופרדים מאחורי ממשק):**
   - `PaymentAdapter`: לוקאלית `MockPaymentAdapter` (מסך תשלום דמה שיורה Webhook חתום ל-localhost). ב-Production יוחלף בספק ישראלי (Cardcom / Grow / Morning).
-  - `EmailAdapter`: לוקאלית `ConsoleEmailAdapter` (מדפיס לטרמינל ושומר תצוגת HTML מקומית). ב-Production יוחלף בספק חיצוני (Resend / Postmark).
+  - `EmailAdapter`: לוקאלית `ConsoleEmailAdapter` (מדפיס לטרמינל ושומר תצוגת HTML מקומית). בסביבה מרוחקת `ResendEmailAdapter` (`EMAIL_ADAPTER=resend`, עם `RESEND_API_KEY` ו-`EMAIL_FROM`).
 
 ## 3. מקור אמת יחיד (`SITE_CONFIG_SSOT`: תמחור + פרטי עסק)
 נשמר בטבלת `site_config` (שורה יחידה `id = 1`) ב-D1 וניתן לעריכה מלאה מ-`/admin` (בליווי `ConfirmDialog` לפני שמירה). ב-API ובסכמות `shared/` השדות מחולקים לוגית ל-`pricing` ול-`contact`:

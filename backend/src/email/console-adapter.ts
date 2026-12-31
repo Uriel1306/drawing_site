@@ -1,14 +1,11 @@
+import { toBase64 } from '../lib/base64';
 import { signMediaPath } from '../lib/media-signing';
 import { nowSeconds } from '../lib/time';
 import type { EmailAdapter, EmailMessage } from './adapter';
 
 const PREVIEW_SECONDS = 7 * 24 * 60 * 60;
 
-function toDataUri(contentType: string, bytes: Uint8Array): string {
-  let binary = '';
-  for (const byte of bytes) binary += String.fromCharCode(byte);
-  return `data:${contentType};base64,${btoa(binary)}`;
-}
+const toDataUri = (contentType: string, bytes: Uint8Array) => `data:${contentType};base64,${toBase64(bytes)}`;
 
 interface ConsoleEmailOptions {
   storage: R2Bucket;

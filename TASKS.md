@@ -68,3 +68,9 @@
 - [ ] **תנאי להשקה:** כניסה ל-`/admin` נבדקה בתוכנית ה-Workers האמיתית (אימות הסיסמה צורך כ-40ms CPU; בתוכנית החינמית המגבלה היא 10ms).
 - [ ] **תנאי להשקה:** סודות אמיתיים ל-`ADMIN_EMAIL`, `ADMIN_PASSWORD_HASH` (`npm run admin:hash-password`), `SESSION_SECRET`, ו-`npm run gallery:import -- --remote`.
 - **Verify:** בדיקת `401` ללא סשן על כל נתיב `/api/admin/*` ועל גישה אנונימית ל-`private-orders/*` + עריכת מחיר/טלפון + העלאה ומחיקת פריט גלריה.
+
+## Phase 6 — שליחת מיילים דרך Resend
+- [x] `ResendEmailAdapter` ב-`fetch` בלבד, `reply_to` לכל נמען, ובדיקת `RESEND_API_KEY` ו-`EMAIL_FROM` לפני שליחה.
+- [x] הפרדה בין כשל זמני לקבוע, `retry-after`, ומפתח `Idempotency` משותף לניסיונות אוטומטיים וחדש בשליחה ידנית.
+- [ ] **תנאי להשקה:** דומיין שולח מאומת ב-Resend, ומייל אמיתי נבדק ב-Gmail וב-Outlook (תמונה מוטמעת, RTL, כתובת למענה).
+- **Verify:** `npm test` + `npm run typecheck`.

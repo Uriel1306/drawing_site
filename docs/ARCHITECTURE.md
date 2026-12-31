@@ -4,7 +4,7 @@ System topology and pipelines. Product rules, schema fields, pricing and UI copy
 
 ## 1. System overview
 
-**Status:** Phases 0-5 are built, on local mock adapters for payment and email.
+**Status:** Phases 0-6 are built, on a local mock adapter for payment. Email has a Resend adapter that has not sent a real mail yet.
 
 ```
 dev:   browser -> Vite dev server --/api/*--> wrangler dev 127.0.0.1:8787 -> local D1 / R2
@@ -180,7 +180,7 @@ Payment for a cancelled order, or a wrong amount
 Email delivery fails, or the Worker stops between "paid" and "sent"
   -> order stays paid, callback still returns 200
   -> per recipient, in order_emails: failed (or still pending), attempts, next_retry_at, last_error
-  -> the scheduled job retries for 24h after paid_at, then admin sees the failure
+  -> the scheduled job retries for 24h after paid_at if that can help; admin sees the failure and can resend
 
 Anonymous access to private-orders/*
   -> no session and no valid signature -> error envelope, R2 is never read
@@ -215,12 +215,22 @@ One hourly Cron Trigger. Each duty fails on its own without stopping the others:
 
 1. `cleanupOrphans()`.
 2. Ask the payment provider about orders that have been `pending_payment` for 10 minutes to 48 hours, and apply the answer through the same paid rule.
-3. Send mail that is due, up to 24 hours after payment. A conditional update claims each mail for 5 minutes first (`lease_until`), so the callback, the job and a manual resend never send the same one. A manual resend ignores `next_retry_at` and also requires the number of attempts the admin saw, so a double click sends one mail. Delivery is at least once: a crash between sending and recording can repeat a mail.
+3. Send mail that is due, up to 24 hours after payment. A conditional update claims each mail for 5 minutes first (`lease_until`), so the callback, the job and a manual resend never send the same one. A manual resend ignores `next_retry_at` and also requires the number of attempts the admin saw, so a double click sends one mail. Mails go out one at a time, and a `429` ends the run. Delivery is at least once; see Email provider below.
 4. Delete expired `rate_limits` rows.
 
 `POST /api/admin/cleanup-orphans` is only a manual trigger for the cleanup. **Launch gate:** the site does not go live until this job has run in production.
 
 Local Cron does not fire on its own: `npm run cron:local` runs the job once, and `-- --hours=2` runs it as if two hours had passed.
+
+### Email provider
+
+`EMAIL_ADAPTER=resend` sends through `ResendEmailAdapter` (native `fetch`). It needs `RESEND_API_KEY` and `EMAIL_FROM`; a `resend.dev` sender is refused when `ENVIRONMENT=production`, and only then.
+
+- **Retried** after 30 minutes or `retry-after`, whichever is longer: network errors, timeouts, `429`, `5xx`, and `409 concurrent_idempotent_requests`.
+- **Permanent**, until a manual resend: every other `4xx`, and missing or malformed Resend settings. `next_retry_at` is then set to the year 2286.
+- **Idempotency key:** automatic retries of one mail share a key, and a manual resend gets a new one. Resend refuses a known key with different content, so an automatic mail may depend only on the order: its photo links expire 14 days after `paid_at`, those of a manual resend 14 days after the click.
+- **Known limit:** the key of a manual resend is not stored. If it times out after Resend accepted it, the scheduled retry can send one more copy.
+- **Reply address:** the customer's mail answers to the studio address in the order's snapshot, the studio's mail to the customer.
 
 ## 5. Security and storage
 

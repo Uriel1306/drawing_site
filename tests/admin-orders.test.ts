@@ -266,6 +266,15 @@ describe('sending a mail again', () => {
     expect(shop.previews()).toHaveLength(3);
   });
 
+  it('finishes even when the admin leaves the page', async () => {
+    const shop = createShop();
+    const { id } = await place(shop, 'a');
+    await shop.settle();
+    const waitUntil = vi.spyOn(shop.context, 'waitUntil');
+    expect((await resend(shop, id, 0)).status).toBe(200);
+    expect(waitUntil).toHaveBeenCalledTimes(1);
+  });
+
   it('refuses while the cron is sending, and the cron while the admin is', async () => {
     const shop = createShop();
     const { id } = await place(shop, 'a');

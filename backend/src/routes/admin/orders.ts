@@ -46,8 +46,10 @@ export const orders = new Hono<{ Bindings: Env }>()
     if (!recipient.success) throw new HttpError(404, 'NOT_FOUND', 'Unknown recipient');
     const { expectedAttempts } = await readJson(c, resendEmailSchema);
     const id = c.req.param('id');
-    const tried = await deliverEmail(c.env, id, recipient.data, nowSeconds(), { expectedAttempts });
-    if (!tried) throw new HttpError(409, 'CONFLICT', 'The order is not paid, or this mail was just sent or is being sent');
+    const delivery = deliverEmail(c.env, id, recipient.data, nowSeconds(), { expectedAttempts });
+    // Finishes, and is recorded, even if the admin leaves the page.
+    c.executionCtx.waitUntil(delivery);
+    if ((await delivery) === 'skipped') throw new HttpError(409, 'CONFLICT', 'The order is not paid, or this mail was just sent or is being sent');
     const { emails } = await readOrder(c.env, id, nowSeconds());
     return c.json({ email: emails.find((email) => email.recipient === recipient.data) });
   });

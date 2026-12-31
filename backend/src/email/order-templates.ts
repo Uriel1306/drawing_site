@@ -25,7 +25,7 @@ export interface OrderMail {
   items: OrderMailItem[];
 }
 
-const ltr = (text: string) => `<bdi dir="ltr">${escapeHtml(text)}</bdi>`;
+const ltr = (text: string) => `<span dir="ltr">${escapeHtml(text)}</span>`;
 /** Hebrew text from the config, with its numbers isolated: RTL would show `13×18` as `18×13`. */
 const hebrew = (text: string) =>
   splitNumericRuns(text)
@@ -90,11 +90,12 @@ export function renderOrderMail(recipient: EmailRecipient, order: OrderMail): { 
         row('איסוף עצמי', escapeHtml(config.pickupLocation)),
       ];
 
+  // Mail clients may drop <html> and <body>, so direction, language and font sit on the wrapper inside.
   const html = `<!doctype html>
 <html lang="he" dir="rtl">
 <head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>${escapeHtml(subject)}</title></head>
-<body dir="rtl" style="margin:0;padding:24px;background:#fafafa;color:#111111;font-family:Arial,sans-serif;font-size:16px;line-height:1.5">
-<div style="max-width:560px;margin:0 auto">
+<body style="margin:0;padding:24px;background:#fafafa">
+<div dir="rtl" lang="he" style="max-width:560px;margin:0 auto;color:#111111;font-family:Arial,sans-serif;font-size:16px;line-height:1.5">
 <p style="font-weight:bold">${ltr('SHIRA BLACK & WHITE')}</p>
 <h1 style="font-size:22px">${forCustomer ? 'ההזמנה שלכם התקבלה' : 'הזמנה חדשה'}</h1>
 <p>${intro.html}</p>
