@@ -1,7 +1,7 @@
 // The small slice of Node the tests use, declared here so no Node types leak into Worker code.
-declare module '*.sql?raw' {
-  const sql: string;
-  export default sql;
+declare module '*?raw' {
+  const text: string;
+  export default text;
 }
 
 interface NodeSqliteStatement {

@@ -4,7 +4,7 @@ System topology and pipelines. Product rules, schema fields, pricing and UI copy
 
 ## 1. System overview
 
-**Status:** Phases 0-4 are built, on local mock adapters for payment and email. Parts marked *(Phase 5)* are contracts for code that does not exist yet.
+**Status:** Phases 0-5 are built, on local mock adapters for payment and email.
 
 ```
 dev:   browser -> Vite dev server --/api/*--> wrangler dev 127.0.0.1:8787 -> local D1 / R2
@@ -19,6 +19,7 @@ backend/          Hono Worker; wrangler.toml; .dev.vars; .wrangler/state (local 
 shared/src/       price calculation, types, Zod schemas, error codes
 migrations/       D1 schema + seed SQL
 scripts/          Node-only CLI tools (*.mjs)
+seed/gallery/     the first gallery pairs, for npm run gallery:import
 docs/plans/       approved phase plans
 ```
 
@@ -32,12 +33,11 @@ erDiagram
     order_items }|--|{ pending_uploads : "references object keys"
     site_config ||..o{ orders : "snapshot copied into"
     gallery_items
-    admin_sessions
     rate_limits
 ```
 
 - `site_config` has no foreign keys. Orders copy what they need, so later edits never reach them.
-- `gallery_items`, `admin_sessions` and `rate_limits` stand alone. Nothing uses `gallery_items` or `admin_sessions` before Phase 5.
+- `gallery_items` and `rate_limits` stand alone.
 - `0001_init.sql` is frozen. Every schema change is a new migration.
 - `site_config` is one row, exposed by the API and `shared/` schemas as two objects, `pricing` and `contact`.
 
@@ -74,7 +74,6 @@ sequenceDiagram
     B->>B: remove that order's items from the cart
     W->>E: customer and studio mail (inline thumb, signed high-res URL)
     W->>D: record email status
-    Note over B,A: Phase 5
     A->>W: open paid order (session)
     W-->>A: order with fresh signed links
     A->>W: GET /api/media/private/... (signed)
@@ -127,7 +126,7 @@ For non-HEIC files no second copy is uploaded: `display_object_key` equals `raw_
 - **Proof of payment** is a verified callback or a server-to-server status answer. The browser coming back from the payment page proves nothing.
 - **Paid:** `UPDATE orders SET payment_status = 'paid', payment_ref = ?, paid_at = ? WHERE id = ? AND payment_status = 'pending_payment'`, and only if the amount matches `total_ils` and no other order has this reference. The same batch creates the two `order_emails` rows, so a paid order always knows which mail it owes.
 - **Declined or cancelled:** nothing is written, so a late one can never undo a paid order; an open order can be paid again. `failed` is not used.
-- **Money that does not fit** (order already cancelled, wrong amount, second payment with another reference): never dropped silently. The callback is acknowledged, the order is flagged in `payment_issue`, its payment status is unchanged, and `/admin` *(Phase 5)* shows it. A flagged order that is not paid gets no mail, is never reused, replaced or cleaned up, and the customer is told not to pay again. A repeat of the same reference is an ordinary duplicate.
+- **Money that does not fit** (order already cancelled, wrong amount, second payment with another reference): never dropped silently. The callback is acknowledged, the order is flagged in `payment_issue`, its payment status is unchanged, and `/admin` shows it until the studio marks that entry as handled. Handling adds `resolvedAt` and a note to the entry and removes nothing, so the order stays protected as described here. A flagged order that is not paid gets no mail, is never reused, replaced or cleaned up, and the customer is told not to pay again. A repeat of the same reference is an ordinary duplicate.
 - **Order status:** a read-only endpoint that accepts only the unguessable order `id`, never the `SB-...` number, is rate-limited and `no-store`, and returns nothing personal: order number, payment status, total, receipt reference and whether the payment needs attention. An unknown id is a plain 404.
 - **Closing the loop in the browser:** before leaving for the payment page, the browser stores the open order's id and its items' `objectKeys.raw`. On return, or on the next visit if the tab was closed, it asks for the status and, once paid, removes exactly those items. Anything added since stays in the cart. The confirmation page asks for 40 seconds and then offers to check again, clearing nothing. The return address carries the id after `#`, which never reaches a server log.
 - **Production:** the provider's page must expire long before the 30 days after which an unpaid order is cancelled and its photos are deleted.
@@ -216,10 +215,10 @@ One hourly Cron Trigger. Each duty fails on its own without stopping the others:
 
 1. `cleanupOrphans()`.
 2. Ask the payment provider about orders that have been `pending_payment` for 10 minutes to 48 hours, and apply the answer through the same paid rule.
-3. Send mail that is due, up to 24 hours after payment. A conditional update claims each mail for 5 minutes first, so the callback and the job never send the same one. Delivery is at least once: a crash between sending and recording can repeat a mail.
+3. Send mail that is due, up to 24 hours after payment. A conditional update claims each mail for 5 minutes first (`lease_until`), so the callback, the job and a manual resend never send the same one. A manual resend ignores `next_retry_at` and also requires the number of attempts the admin saw, so a double click sends one mail. Delivery is at least once: a crash between sending and recording can repeat a mail.
 4. Delete expired `rate_limits` rows.
 
-`POST /api/admin/cleanup-orphans` *(Phase 5)* is only a manual trigger for the cleanup. **Launch gate:** the site does not go live until this job has run in production.
+`POST /api/admin/cleanup-orphans` is only a manual trigger for the cleanup. **Launch gate:** the site does not go live until this job has run in production.
 
 Local Cron does not fire on its own: `npm run cron:local` runs the job once, and `-- --hours=2` runs it as if two hours had passed.
 
@@ -246,7 +245,9 @@ GET /api/media/private/:key?exp=<unix seconds>&sig=<hex>
 - Check in order, failing with the same error and without reading R2: `exp > now`; key starts with `private-orders/` with no `..`, `\` or empty segments; `crypto.subtle.verify` (constant-time). A missing secret fails closed.
 - Stream `env.STORAGE.get(key)` with the stored `Content-Type`, `Cache-Control: private, no-store`, `X-Content-Type-Options: nosniff` and `Content-Security-Policy: sandbox`.
 
-Admin links are issued per order view and last 15 minutes; email links last 14 days; the uploader's thumbnail link lasts 48 hours and is kept in that browser's `localStorage`. If an admin link expires while the page is open, the page refetches the order once and retries. "Open" uses the display image, because Windows browsers usually cannot show a raw HEIC.
+`&download=<name>` adds `Content-Disposition: attachment`. It is not signed, because it opens nothing new; the name must match `[\w-]{1,60}` and the extension comes from the key.
+
+Admin links are issued per order view and last 15 minutes; email links last 14 days; the uploader's thumbnail link lasts 48 hours and is kept in that browser's `localStorage`. An open order is loaded again every 10 minutes, and once when a photo fails. "Open" uses the display image, because Windows browsers usually cannot show a raw HEIC.
 
 ### Public media
 
@@ -254,9 +255,12 @@ Admin links are issued per order view and last 15 minutes; email links last 14 d
 
 ### Storefront gallery
 
-**One source at a time, never merged.** Today the only source is static: `frontend/public/gallery/`, imported once by `scripts/seed-gallery-from-csv.mjs` and read through the constant in `frontend/src/content/gallery.ts`.
+D1 and R2 are the only source. `GET /api/gallery` returns the pairs in order with `no-store`, so an edit shows on the next visit; the pictures are cached for an hour under keys that are never reused.
 
-*(Phase 5)* D1 and R2 take over completely. That needs a `gallery_items` migration (no title, a description for each of the two images, image dimensions), a public read endpoint, loading and failure states on the pages that use the constant today, an import of the existing pairs, and removal of the static copies.
+- **Add:** the browser makes two sizes of each picture. The server checks size and leading bytes and generates every key. Files first, row last; any failure deletes the files again.
+- **Delete:** row first, files after. A failed file delete is logged and leaves unused files behind.
+- **Reorder:** one batch renumbers the list and swaps two pairs, only if they still stand as the admin saw them.
+- **First import:** `npm run gallery:import` reads `seed/gallery/`, and does nothing when the table has rows.
 
 ### Browser state
 
@@ -267,17 +271,25 @@ Everything is in `localStorage`, every access is guarded, and the site works wit
 | `shira.cart` | versioned items: object keys, signed thumbnail link, `uploadedAt`, options, notes. Never files or prices | the customer, or a paid order for its own items only |
 | `shira.theme` | light or dark, only after an explicit choice | - |
 | `shira.a11y` | accessibility settings | the reset button |
+| `shira.adminSidebar` | whether the order list in `/admin` is collapsed | - |
 | `shira.openOrder` | order `id` and its items' `objectKeys.raw` | once the order is paid or replaced |
 
 The cart recomputes prices from `/api/config`, syncs between tabs, and never overwrites data written by a newer version of the site. `/cart` and every dialog are browser history entries, so Back closes the top one.
 
-### Admin (Phase 5)
+### Admin
 
 ```
-login -> rate_limits check -> constant-time credential check -> random token
-      -> admin_sessions stores its hash only -> HttpOnly cookie
-every /api/admin/* except login -> session middleware -> 401
+login -> size limit -> rate_limits (10 per 15 min) -> PBKDF2 -> constant-time compare
+      -> cookie "<exp>.<HMAC>": HttpOnly, SameSite=Strict, Path=/api/admin, 24 h
+every other /api/admin/* route, existing or not -> requireAdmin -> 401
 ```
+
+- **Stateless.** The HMAC (`SESSION_SECRET`) covers the expiry, the admin email and the password hash, so changing any of them ends every session. There is no sessions table.
+- `ADMIN_PASSWORD_HASH` is `pbkdf2-sha256:<iterations>:<salt>:<hash>`, made by `npm run admin:hash-password`. 10,000 to 100,000 iterations are accepted.
+- Outside local, missing, short or published example settings close the admin.
+- New admin routes go after `requireAdmin` in `routes/admin/index.ts`; a test walks every registered route.
+- `/admin` is a separate bundle with its own layout. It asks only for the session until that is confirmed. On a 401 the login dialog opens over the page, which keeps its text. `frontend/public/_headers` adds `noindex` and forbids framing.
+- The browser router is a data router (`createBrowserRouter`), because `useBlocker` needs one.
 
 ### Local-only features
 
@@ -285,7 +297,7 @@ Enabled only when `ENVIRONMENT === "local"`; any other value, including unset, d
 
 - `MockPaymentAdapter` and its routes, which also need `PAYMENT_ADAPTER=mock` and answer 404 otherwise. Its page is served by the Worker, so no mock code reaches the frontend bundle.
 - `ConsoleEmailAdapter` also needs `EMAIL_ADAPTER=console`. `MOCK_EMAIL_FAIL=all|customer|artist` makes it fail, to test retries. It logs to the terminal and, because a Worker has no filesystem, stores the HTML preview under `private-orders/_dev-emails/` and prints a signed link. The preview shows the inline thumbnail as a data URI. Customer text is HTML-escaped.
-- Dropping the cookie `Secure` flag *(Phase 5)*, and then only for non-`https:` requests.
+- Dropping the cookie `Secure` flag, and then only for non-`https:` requests.
 
 Secrets come from `backend/.dev.vars` locally and Worker secrets in production. They never reach `frontend/` or `shared/`.
 

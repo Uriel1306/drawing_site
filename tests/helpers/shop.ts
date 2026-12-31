@@ -1,9 +1,17 @@
 import { app } from '../../backend/src/app';
 import { nowSeconds } from '../../backend/src/lib/time';
 import { orderResponseSchema, type OrderRequestInput } from '../../shared/src';
+import { issueSession } from '../../backend/src/lib/admin-session';
 import { createTestDb } from './d1';
 import { photoKeys } from './orders';
 import { createTestR2 } from './r2';
+
+/** 10,000 iterations, the least that is accepted, so tests stay fast. */
+export const ADMIN = {
+  email: 'studio@example.test',
+  password: 'test-only-password',
+  hash: 'pbkdf2-sha256:10000:Zmb1YTC5kyafaOdm2gISTg==:OLXEi2+iK+Lh0yWKu/i87VV7pxnfNojLwpHR2Y6WQKw=',
+};
 
 type Row = Record<string, unknown>;
 
@@ -21,6 +29,9 @@ export function createShop(changes: Partial<Env> = {}) {
     MEDIA_SIGNING_SECRET: 'media-secret',
     WEBHOOK_SECRET: 'webhook-secret',
     PUBLIC_BASE_URL: 'https://shop.example.test',
+    ADMIN_EMAIL: ADMIN.email,
+    ADMIN_PASSWORD_HASH: ADMIN.hash,
+    SESSION_SECRET: 'test-session-secret-that-is-long-enough',
     ...changes,
   } as Env;
 
@@ -30,6 +41,16 @@ export function createShop(changes: Partial<Env> = {}) {
     passThroughOnException: () => {},
   } as unknown as ExecutionContext;
   const request = async (path: string, init: RequestInit = {}): Promise<Response> => app.request(path, init, env, context);
+  /** A request with a valid admin session. An object body is sent as JSON. */
+  const admin = async (path: string, method = 'GET', body?: object) => {
+    const { value } = await issueSession(env, nowSeconds());
+    const isForm = body instanceof FormData;
+    return request(`/api/admin${path}`, {
+      method,
+      headers: { Cookie: `shira_admin=${value}`, ...(body && !isForm && { 'Content-Type': 'application/json' }) },
+      ...(body && { body: isForm ? body : JSON.stringify(body) }),
+    });
+  };
   const settle = async () => {
     while (background.length > 0) await background.shift();
   };
@@ -66,7 +87,7 @@ export function createShop(changes: Partial<Env> = {}) {
   const previews = () =>
     [...r2.objects].filter(([key]) => key.startsWith('private-orders/_dev-emails/')).map(([, object]) => new TextDecoder().decode(object.bytes));
 
-  return { db, r2, env, context, request, settle, upload, postOrder, placeOrder, all, order, emails, claims, previews };
+  return { db, r2, env, context, request, admin, settle, upload, postOrder, placeOrder, all, order, emails, claims, previews };
 }
 
 export const errorOf = async (response: Response) =>

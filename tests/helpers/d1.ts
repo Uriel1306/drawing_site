@@ -1,6 +1,7 @@
 import init from '../../migrations/0001_init.sql?raw';
 import seed from '../../migrations/0002_seed.sql?raw';
 import ordersPayments from '../../migrations/0003_orders_payments.sql?raw';
+import admin from '../../migrations/0004_admin.sql?raw';
 
 interface Result {
   results: Record<string, unknown>[];
@@ -16,7 +17,7 @@ export function createTestDb() {
   const sqlite = new DatabaseSync(':memory:');
   const queries: string[] = [];
   sqlite.exec('PRAGMA foreign_keys = ON');
-  for (const migration of [init, seed, ordersPayments]) sqlite.exec(migration);
+  for (const migration of [init, seed, ordersPayments, admin]) sqlite.exec(migration);
 
   const statement = (sql: string, params: unknown[]) => {
     const execute = (): Result => {

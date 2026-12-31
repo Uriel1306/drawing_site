@@ -1,10 +1,12 @@
-// Downloads the studio's gallery images once and stores optimised copies as static files.
+// Downloads the gallery images of the studio's previous site and stores optimised copies in seed/gallery/,
+// from where scripts/import-gallery.mjs puts them into D1 and R2. Already done; kept for the record.
 //
 // Usage: node scripts/seed-gallery-from-csv.mjs shira_site/images.csv
 //
-// Writes frontend/public/gallery/*.webp, logo.webp, favicon.png and apple-touch-icon.png, and
-// frontend/src/content/gallery.generated.json. Nothing is written unless every image is valid.
-import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
+// Writes seed/gallery/*.webp and the sizes in its manifest.json, and logo.webp, favicon.png and
+// apple-touch-icon.png in frontend/public/. Nothing is written unless every image is valid.
+// Descriptions are written by hand in the manifest: only what the picture shows, no names or relationships.
+import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import sharp from 'sharp';
@@ -23,6 +25,8 @@ const VARIANTS = [
 const LOGO = { width: 256, maxBytes: 20 * 1024 };
 
 const root = fileURLToPath(new URL('..', import.meta.url));
+const seedDir = join(root, 'seed', 'gallery');
+const publicDir = join(root, 'frontend', 'public');
 
 async function download(url) {
   const response = await fetch(url, { signal: AbortSignal.timeout(TIMEOUT_MS) });
@@ -67,11 +71,12 @@ async function convertPhoto(url, name) {
   if (Math.min(width, height) < MIN_SHORT_EDGE) throw new Error(`too small (${width}x${height})`);
 
   const files = await Promise.all(VARIANTS.map((variant) => toWebp(bytes, variant)));
-  const paths = files.map((_, index) => `gallery/${name}-${VARIANTS[index].width}.webp`);
-  const sources = files.map((file, index) => ({ src: `/${paths[index]}`, width: file.width, height: file.height }));
+  const names = VARIANTS.map(({ width }) => `${name}-${width}.webp`);
+  const [small, large] = files;
   return {
-    writes: files.map((file, index) => [paths[index], file.data]),
-    image: { small: sources[0], large: sources[1] },
+    writes: files.map((file, index) => [join(seedDir, names[index]), file.data]),
+    image: { smallWidth: small.width, width: large.width, height: large.height },
+    names,
   };
 }
 
@@ -113,9 +118,9 @@ jobs.push({
     const bytes = await download(logo);
     return {
       writes: [
-        ['logo.webp', (await toWebp(bytes, LOGO)).data],
-        ['favicon.png', await toIcon(bytes, 64)],
-        ['apple-touch-icon.png', await toIcon(bytes, 180)],
+        [join(publicDir, 'logo.webp'), (await toWebp(bytes, LOGO)).data],
+        [join(publicDir, 'favicon.png'), await toIcon(bytes, 64)],
+        [join(publicDir, 'apple-touch-icon.png'), await toIcon(bytes, 180)],
       ],
     };
   },
@@ -127,19 +132,36 @@ if (failures.length > 0) {
   process.exit(1);
 }
 
-const publicDir = join(root, 'frontend', 'public');
-mkdirSync(join(publicDir, 'gallery'), { recursive: true });
+mkdirSync(seedDir, { recursive: true });
 for (const [path, data] of results.flatMap((result) => result.writes)) {
-  writeFileSync(join(publicDir, path), data);
+  writeFileSync(path, data);
   console.log(`${path}  ${(data.length / 1024).toFixed(1)} KB`);
 }
 
-const manifest = pairs.map(({ example }, index) => ({
-  example,
-  original: results[index * 2].image,
-  drawing: results[index * 2 + 1].image,
-}));
-const contentDir = join(root, 'frontend', 'src', 'content');
-mkdirSync(contentDir, { recursive: true });
-writeFileSync(join(contentDir, 'gallery.generated.json'), `${JSON.stringify(manifest, null, 2)}\n`);
-console.log(`Imported ${pairs.length} pairs.`);
+// Ids, keys, descriptions and order of known pairs are kept; only the sizes can change.
+const manifestPath = join(seedDir, 'manifest.json');
+const known = existsSync(manifestPath) ? JSON.parse(readFileSync(manifestPath, 'utf8')) : [];
+const newKey = () => `public-gallery/${crypto.randomUUID()}.webp`;
+const toImage = ({ image, names }, previous) => ({
+  ...image,
+  small: { file: names[0], key: previous?.small.key ?? newKey() },
+  large: { file: names[1], key: previous?.large.key ?? newKey() },
+});
+const imported = pairs.map(({ example }, index) => {
+  const previous = known.find((pair) => pair.example === example);
+  return {
+    example,
+    id: previous?.id ?? crypto.randomUUID(),
+    originalAlt: previous?.originalAlt ?? '',
+    drawingAlt: previous?.drawingAlt ?? '',
+    original: toImage(results[index * 2], previous?.original),
+    drawing: toImage(results[index * 2 + 1], previous?.drawing),
+  };
+});
+const position = ({ example }) => {
+  const index = known.findIndex((pair) => pair.example === example);
+  return index < 0 ? known.length : index;
+};
+imported.sort((a, b) => position(a) - position(b));
+writeFileSync(manifestPath, `${JSON.stringify(imported, null, 2)}\n`);
+console.log(`Imported ${pairs.length} pairs. Describe new ones in seed/gallery/manifest.json.`);

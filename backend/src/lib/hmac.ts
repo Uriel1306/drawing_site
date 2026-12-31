@@ -19,3 +19,12 @@ export async function verifyHmacHex(
   const bytes = Uint8Array.from({ length: 32 }, (_, index) => Number.parseInt(signature.slice(index * 2, index * 2 + 2), 16));
   return crypto.subtle.verify('HMAC', await importKey(secret, 'verify'), bytes, data);
 }
+
+/**
+ * Compares without revealing through timing where the values differ. Both go through HMAC with a throwaway key,
+ * because `crypto.subtle.timingSafeEqual` exists only in Workers and needs equal lengths.
+ */
+export async function timingSafeEqual(a: Uint8Array<ArrayBuffer>, b: Uint8Array<ArrayBuffer>): Promise<boolean> {
+  const key = toHex(crypto.getRandomValues(new Uint8Array(32)).buffer);
+  return verifyHmacHex(b, await hmacHex(a, key), key);
+}

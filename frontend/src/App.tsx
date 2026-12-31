@@ -1,7 +1,9 @@
+import { lazy, Suspense } from 'react';
 import { Route, Routes, useLocation } from 'react-router';
 import { CartDrawer } from './cart/CartDrawer';
 import { PaidNotice } from './checkout/PaidNotice';
 import { useOpenOrderCheck } from './checkout/useOpenOrder';
+import { SiteConfigProvider } from './config/SiteConfigProvider';
 import { Footer } from './layout/Footer';
 import { Header } from './layout/Header';
 import { entryState } from './overlay/useOverlay';
@@ -17,7 +19,24 @@ import { PrivacyPage } from './pages/PrivacyPage';
 import { TermsPage } from './pages/TermsPage';
 import { LiveRegion } from './ui/LiveRegion';
 
+// Its own bundle: visitors of the shop never download it.
+const AdminApp = lazy(() => import('./admin/AdminApp'));
+
+/** The admin shares nothing with the shop: no header, no cart, and no requests before login. */
 export function App() {
+  const isAdmin = /^\/admin(?:\/|$)/.test(useLocation().pathname);
+  return isAdmin ? (
+    <Suspense fallback={null}>
+      <AdminApp />
+    </Suspense>
+  ) : (
+    <SiteConfigProvider>
+      <Storefront />
+    </SiteConfigProvider>
+  );
+}
+
+function Storefront() {
   const location = useLocation();
   useOpenOrderCheck();
   // `/cart` is a drawer: the page it was opened from stays mounted behind it, or home on a direct visit.

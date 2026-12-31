@@ -1,0 +1,258 @@
+[
+  {
+    "example": 8,
+    "id": "33fe4ffe-24be-428f-a0f3-2f3d0d844077",
+    "originalAlt": "צילום של כלב חום עם פנים לבנות ורתמה שחורה, שוכב בדשא גבוה",
+    "drawingAlt": "ציור עיפרון של הכלב עם הרתמה, במסגרת לבנה עמוקה",
+    "original": {
+      "smallWidth": 480,
+      "width": 960,
+      "height": 1280,
+      "small": {
+        "file": "08-original-600.webp",
+        "key": "public-gallery/1ea19b62-fe08-4f96-b45d-0dfbe80ebcc3.webp"
+      },
+      "large": {
+        "file": "08-original-1200.webp",
+        "key": "public-gallery/2f42dfb0-b156-4f8a-afb3-e1aa91b2cdc2.webp"
+      }
+    },
+    "drawing": {
+      "smallWidth": 600,
+      "width": 1200,
+      "height": 1600,
+      "small": {
+        "file": "08-drawing-600.webp",
+        "key": "public-gallery/fc222f8d-72cb-4aaa-be4b-140dbf8483cb.webp"
+      },
+      "large": {
+        "file": "08-drawing-1200.webp",
+        "key": "public-gallery/42369d4c-7673-4f71-9565-3064cf4a4597.webp"
+      }
+    }
+  },
+  {
+    "example": 1,
+    "id": "04bc7347-2f47-45d8-aeaf-4b74eba67d27",
+    "originalAlt": "צילום של גבר ואישה מחייכים מתחת לשמיים כחולים, והיא מרימה יד עם טבעת",
+    "drawingAlt": "ציור עיפרון של הגבר והאישה המחייכים, במסגרת לבנה",
+    "original": {
+      "smallWidth": 600,
+      "width": 1086,
+      "height": 1448,
+      "small": {
+        "file": "01-original-600.webp",
+        "key": "public-gallery/9fa274c4-a333-41af-ac13-defa3ffb9ebf.webp"
+      },
+      "large": {
+        "file": "01-original-1200.webp",
+        "key": "public-gallery/d6fbd640-7a7b-40b4-827c-57de204752f6.webp"
+      }
+    },
+    "drawing": {
+      "smallWidth": 600,
+      "width": 1200,
+      "height": 1600,
+      "small": {
+        "file": "01-drawing-600.webp",
+        "key": "public-gallery/2be34bd9-d7b3-46cb-a769-354598fa4366.webp"
+      },
+      "large": {
+        "file": "01-drawing-1200.webp",
+        "key": "public-gallery/f9d52de7-c4f3-4a33-8f89-d5e0e8dd180c.webp"
+      }
+    }
+  },
+  {
+    "example": 2,
+    "id": "912a63eb-0dc6-4030-bc69-867b7660a30c",
+    "originalAlt": "צילום של כלב שחור קטן יושב על רצפה ומביט למעלה",
+    "drawingAlt": "ציור עיפרון של הכלב השחור, במסגרת שחורה",
+    "original": {
+      "smallWidth": 600,
+      "width": 954,
+      "height": 2016,
+      "small": {
+        "file": "02-original-600.webp",
+        "key": "public-gallery/e9f13311-f10e-47c9-a6b5-9c63b116d6e0.webp"
+      },
+      "large": {
+        "file": "02-original-1200.webp",
+        "key": "public-gallery/a2a4187e-2528-4d5d-8e26-3094e8039c83.webp"
+      }
+    },
+    "drawing": {
+      "smallWidth": 600,
+      "width": 750,
+      "height": 1091,
+      "small": {
+        "file": "02-drawing-600.webp",
+        "key": "public-gallery/6782e881-5aa3-4d02-b4a0-6b2e25de3450.webp"
+      },
+      "large": {
+        "file": "02-drawing-1200.webp",
+        "key": "public-gallery/d71640c7-5155-4061-b1de-fa890a47b589.webp"
+      }
+    }
+  },
+  {
+    "example": 3,
+    "id": "25eec13c-9bea-40d6-8283-f21c51ff01cf",
+    "originalAlt": "צילום לילה של אדם מנשק על הלחי אדם מחייך",
+    "drawingAlt": "ציור עיפרון של הנשיקה על הלחי, במסגרת לבנה",
+    "original": {
+      "smallWidth": 600,
+      "width": 921,
+      "height": 2048,
+      "small": {
+        "file": "03-original-600.webp",
+        "key": "public-gallery/12abd30a-46b4-405d-aeb3-914336e8bd2d.webp"
+      },
+      "large": {
+        "file": "03-original-1200.webp",
+        "key": "public-gallery/07412a2a-e764-4085-ad49-1953ea063447.webp"
+      }
+    },
+    "drawing": {
+      "smallWidth": 600,
+      "width": 838,
+      "height": 666,
+      "small": {
+        "file": "03-drawing-600.webp",
+        "key": "public-gallery/80acf2e2-f5e0-484c-a8bc-d64738ec2310.webp"
+      },
+      "large": {
+        "file": "03-drawing-1200.webp",
+        "key": "public-gallery/17958518-bce3-4340-8ab8-5f2431137a10.webp"
+      }
+    }
+  },
+  {
+    "example": 4,
+    "id": "29807098-847d-4545-98ce-5186bdccb660",
+    "originalAlt": "צילום של גבר ואישה יושבים ברכב, והיא משעינה את הראש על כף היד",
+    "drawingAlt": "ציור עיפרון של הגבר והאישה, במסגרת עץ",
+    "original": {
+      "smallWidth": 600,
+      "width": 1200,
+      "height": 675,
+      "small": {
+        "file": "04-original-600.webp",
+        "key": "public-gallery/5c123fa9-0acb-400e-affd-e1c7b89af466.webp"
+      },
+      "large": {
+        "file": "04-original-1200.webp",
+        "key": "public-gallery/fd9c4c8d-9f6a-40b0-aeff-168c20d22df3.webp"
+      }
+    },
+    "drawing": {
+      "smallWidth": 600,
+      "width": 1200,
+      "height": 900,
+      "small": {
+        "file": "04-drawing-600.webp",
+        "key": "public-gallery/79ce8c77-2afc-4f73-82d9-dd6b5fc08dcd.webp"
+      },
+      "large": {
+        "file": "04-drawing-1200.webp",
+        "key": "public-gallery/a0cc8730-9256-44a2-97d4-44c0dcf30304.webp"
+      }
+    }
+  },
+  {
+    "example": 5,
+    "id": "b0ae9c48-def0-4263-9479-627d5c0f1a39",
+    "originalAlt": "צילום של אדם בעל זקן לבן, בחליפה ובמגבעת שחורה, מחייך הצידה",
+    "drawingAlt": "ציור עיפרון של האדם במגבעת, במסגרת עץ",
+    "original": {
+      "smallWidth": 490,
+      "width": 490,
+      "height": 405,
+      "small": {
+        "file": "05-original-600.webp",
+        "key": "public-gallery/8d0edf39-2ea3-4888-bc88-35f144bab4db.webp"
+      },
+      "large": {
+        "file": "05-original-1200.webp",
+        "key": "public-gallery/4f7d1be6-bbed-424a-9e95-4ef5b1916904.webp"
+      }
+    },
+    "drawing": {
+      "smallWidth": 600,
+      "width": 1200,
+      "height": 821,
+      "small": {
+        "file": "05-drawing-600.webp",
+        "key": "public-gallery/783309a4-254d-45bf-a3ef-5ea701177fd9.webp"
+      },
+      "large": {
+        "file": "05-drawing-1200.webp",
+        "key": "public-gallery/bd502060-ee75-4144-adde-4f099184103e.webp"
+      }
+    }
+  },
+  {
+    "example": 6,
+    "id": "a216bf40-1b1b-4454-b574-32099ede0f06",
+    "originalAlt": "צילום ישן בגוון חום של אישה מביטה הצידה",
+    "drawingAlt": "ציור עיפרון של האישה מהצילום הישן, במסגרת לבנה",
+    "original": {
+      "smallWidth": 600,
+      "width": 1036,
+      "height": 1600,
+      "small": {
+        "file": "06-original-600.webp",
+        "key": "public-gallery/e16954e6-cd14-4ce5-b144-1f4f6efc4dc0.webp"
+      },
+      "large": {
+        "file": "06-original-1200.webp",
+        "key": "public-gallery/21142736-10a5-467d-802b-95508b2fad5f.webp"
+      }
+    },
+    "drawing": {
+      "smallWidth": 600,
+      "width": 1200,
+      "height": 1600,
+      "small": {
+        "file": "06-drawing-600.webp",
+        "key": "public-gallery/33faaecf-8809-4fa2-bbf4-0dbc7d8ecd63.webp"
+      },
+      "large": {
+        "file": "06-drawing-1200.webp",
+        "key": "public-gallery/4fbf2c53-1f37-4c84-849e-26b1de1eaeaa.webp"
+      }
+    }
+  },
+  {
+    "example": 7,
+    "id": "4aa9d42a-5853-4ff1-86c1-048b03dae3ea",
+    "originalAlt": "צילום של כלב בהיר יושב בחוץ עם הלשון בחוץ",
+    "drawingAlt": "ציור עיפרון של הכלב הבהיר, במסגרת לבנה עמוקה",
+    "original": {
+      "smallWidth": 600,
+      "width": 941,
+      "height": 1672,
+      "small": {
+        "file": "07-original-600.webp",
+        "key": "public-gallery/b983398e-752a-4071-9177-2da1be6c3316.webp"
+      },
+      "large": {
+        "file": "07-original-1200.webp",
+        "key": "public-gallery/ce71f8ed-8538-4655-9486-44ef1be64326.webp"
+      }
+    },
+    "drawing": {
+      "smallWidth": 600,
+      "width": 1200,
+      "height": 1600,
+      "small": {
+        "file": "07-drawing-600.webp",
+        "key": "public-gallery/f40e8ee6-0e44-46f0-845f-86d4b0a91081.webp"
+      },
+      "large": {
+        "file": "07-drawing-1200.webp",
+        "key": "public-gallery/fbea0a08-a766-4e91-bdb7-75b6ba3201ff.webp"
+      }
+    }
+  }
+]

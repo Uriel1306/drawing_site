@@ -1,11 +1,12 @@
+import type { GalleryItem } from '@shira/shared';
 import { useRef } from 'react';
 import { Link } from 'react-router';
 import { useSiteConfig } from '../config/SiteConfigProvider';
 import { FAQ } from '../content/faq';
 import { FaqList } from '../content/FaqList';
-import { GALLERY, HERO_PAIR } from '../content/gallery';
 import { OfferLine } from '../content/OfferLine';
-import { Carousel } from '../gallery/Carousel';
+import { Carousel, CarouselSkeleton } from '../gallery/Carousel';
+import { useGallery } from '../gallery/useGallery';
 import { Page } from '../layout/Page';
 import { StickyOrderBar } from '../layout/StickyOrderBar';
 import { BidiText } from '../ui/BidiText';
@@ -14,34 +15,47 @@ import { SmartImage } from '../ui/SmartImage';
 
 const h2 = 'text-3xl font-bold tracking-tight lg:text-4xl';
 const textLink = 'inline-flex min-h-11 items-center font-semibold underline underline-offset-8';
+const HERO_ORIGINAL = 'col-span-8 col-start-1 row-span-1 row-start-1 aspect-3/4 w-full';
+const HERO_DRAWING = 'col-span-7 col-start-6 row-span-2 row-start-1 aspect-3/4 w-full self-end border-4 border-paper';
 const HOME_FAQ = FAQ.filter((entry) => entry.onHome);
 
 /**
  * The photo is the only colour; the drawing lies over its corner, as if just taken off the desk.
  * The whole pair is 1.19 times as tall as it is wide, so limiting the width by the screen height keeps it
  * above the fold without touching any aspect ratio. The rem values are everything else on that screen.
+ * Without a pair, while loading or after a failure, the shading holds its place.
  */
-const HeroPair = ({ pair }: { pair: NonNullable<typeof HERO_PAIR> }) => (
+const HeroPair = ({ pair }: { pair: GalleryItem | undefined }) => (
   <div className="mx-auto mt-5 grid w-[min(100%,max(13rem,calc((100svh-26rem)/1.19)))] grid-cols-12 grid-rows-[3fr_1fr] lg:me-0 lg:mt-10 lg:w-[min(100%,max(18rem,calc((100svh-8.5rem)/1.19)))]">
-    <SmartImage
-      {...pair.original}
-      alt={pair.originalAlt}
-      sizes="(min-width: 1024px) 380px, 62vw"
-      eager
-      className="col-span-8 col-start-1 row-span-1 row-start-1 aspect-3/4 w-full object-cover object-center"
-    />
-    <SmartImage
-      {...pair.drawing}
-      alt={pair.drawingAlt}
-      sizes="(min-width: 1024px) 330px, 54vw"
-      eager
-      className="col-span-7 col-start-6 row-span-2 row-start-1 aspect-3/4 w-full self-end border-4 border-paper object-cover object-center"
-    />
+    {pair ? (
+      <>
+        <SmartImage
+          {...pair.original}
+          alt={pair.originalAlt}
+          sizes="(min-width: 1024px) 380px, 62vw"
+          eager
+          className={`${HERO_ORIGINAL} object-cover object-center`}
+        />
+        <SmartImage
+          {...pair.drawing}
+          alt={pair.drawingAlt}
+          sizes="(min-width: 1024px) 330px, 54vw"
+          eager
+          className={`${HERO_DRAWING} object-cover object-center`}
+        />
+      </>
+    ) : (
+      <>
+        <div aria-hidden="true" className={`hatch ${HERO_ORIGINAL}`} />
+        <div aria-hidden="true" className={`hatch ${HERO_DRAWING}`} />
+      </>
+    )}
   </div>
 );
 
 export function HomePage() {
   const { config } = useSiteConfig();
+  const { items, failed } = useGallery();
   const heroCta = useRef<HTMLDivElement>(null);
   const carouselCta = useRef<HTMLDivElement>(null);
   const cardCta = useRef<HTMLDivElement>(null);
@@ -55,7 +69,10 @@ export function HomePage() {
       title: 'אני מציירת',
       text: `בעיפרון, ביד, שכבה אחרי שכבה.${config ? ` זמן ההכנה הוא ${config.contact.turnaroundText}.` : ''}`,
     },
-    { title: 'אוספים בחולון', text: 'הדיוקן מחכה לכם ארוז היטב, בתיאום מראש.' },
+    {
+      title: 'באים לאסוף',
+      text: `הדיוקן מחכה לכם ארוז היטב, בתיאום מראש.${config ? ` מקום האיסוף: ${config.pickupLocation}.` : ''}`,
+    },
   ];
 
   return (
@@ -78,11 +95,18 @@ export function HomePage() {
           </div>
         </>
       }
-      aside={HERO_PAIR ? <HeroPair pair={HERO_PAIR} /> : null}
+      // The first pair in the gallery's order is the one shown here.
+      aside={items?.length === 0 ? null : <HeroPair pair={items?.[0]} />}
     >
       <section className="mt-16 lg:mt-24">
         <h2 className={`mb-6 ${h2}`}>הצילום, והדיוקן שיצא ממנו</h2>
-        <Carousel pairs={GALLERY} />
+        {items && items.length > 0 ? (
+          <Carousel pairs={items} />
+        ) : items || failed ? (
+          <p className="text-lg">{failed ? 'העבודות לא נטענו כרגע.' : 'העבודות יעלו לכאן בקרוב.'}</p>
+        ) : (
+          <CarouselSkeleton />
+        )}
         <div ref={carouselCta} className="mt-5 flex flex-wrap items-center gap-x-8 gap-y-3">
           <ButtonLink to="/order" className="max-sm:w-full">
             אהבתם? להזמנת דיוקן

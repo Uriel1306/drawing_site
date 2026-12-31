@@ -13,6 +13,7 @@ export const ERROR_CODES = [
   'ALREADY_ORDERED',
   'PRICE_CHANGED',
   'PAYMENT_FAILED',
+  'CONFLICT',
 ] as const;
 
 export type ErrorCode = (typeof ERROR_CODES)[number];

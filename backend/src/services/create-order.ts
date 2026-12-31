@@ -1,6 +1,5 @@
 import {
   calculateItemTotal,
-  PICKUP_LOCATION,
   UPLOAD_GRACE_SECONDS,
   UPLOAD_RULES,
   type ConfigSnapshot,
@@ -257,7 +256,7 @@ export async function createOrder(
   const snapshot: ConfigSnapshot = {
     pricing: config.pricing,
     contact: config.contact,
-    pickupLocation: PICKUP_LOCATION,
+    pickupLocation: config.pickupLocation,
     configUpdatedAt: config.updatedAt,
   };
 

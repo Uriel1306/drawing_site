@@ -1,7 +1,15 @@
 import { ImageError } from './image-error';
 
-/** Draws the image as an upright JPEG (the browser applies EXIF orientation). Never enlarges. */
-export async function renderJpeg(image: HTMLImageElement, longEdge: number, quality: number): Promise<Blob> {
+/**
+ * Draws the image upright (the browser applies EXIF orientation). Never enlarges.
+ * A browser that cannot write `type` returns PNG; every browser can write JPEG.
+ */
+export async function renderImage(
+  image: HTMLImageElement,
+  longEdge: number,
+  quality: number,
+  type: 'image/jpeg' | 'image/webp',
+): Promise<Blob> {
   const { naturalWidth, naturalHeight } = image;
   const scale = Math.min(1, longEdge / Math.max(naturalWidth, naturalHeight));
   const canvas = document.createElement('canvas');
@@ -17,7 +25,7 @@ export async function renderJpeg(image: HTMLImageElement, longEdge: number, qual
     context.imageSmoothingQuality = 'high';
     context.drawImage(image, 0, 0, canvas.width, canvas.height);
 
-    const blob = await new Promise<Blob | null>((resolve) => canvas.toBlob(resolve, 'image/jpeg', quality));
+    const blob = await new Promise<Blob | null>((resolve) => canvas.toBlob(resolve, type, quality));
     if (!blob) throw new ImageError('ENCODE_FAILED');
     return blob;
   } finally {
@@ -26,3 +34,6 @@ export async function renderJpeg(image: HTMLImageElement, longEdge: number, qual
     canvas.height = 0;
   }
 }
+
+export const renderJpeg = (image: HTMLImageElement, longEdge: number, quality: number): Promise<Blob> =>
+  renderImage(image, longEdge, quality, 'image/jpeg');

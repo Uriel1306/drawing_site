@@ -1,16 +1,16 @@
+import type { GalleryItem } from '@shira/shared';
 import { useEffect, useRef, useState } from 'react';
 import { prefersCalm } from '../a11y/preferences';
-import type { GalleryPair } from '../content/gallery';
 import { Ltr } from '../ui/BidiText';
 import { IconButton } from '../ui/Button';
 import { NextIcon, PreviousIcon } from '../ui/icons';
-import { PairCard } from './PairCard';
+import { PairCard, PairCardSkeleton } from './PairCard';
 import { formatRange, visibleRange } from './visible-range';
 
 const SIZES = '(min-width: 1024px) 260px, 40vw';
 
 /** Swipe or use the arrows. Never moves by itself. */
-export function Carousel({ pairs }: { pairs: GalleryPair[] }) {
+export function Carousel({ pairs }: { pairs: GalleryItem[] }) {
   const track = useRef<HTMLUListElement>(null);
   const [range, setRange] = useState({ first: 0, last: 0 });
 
@@ -71,3 +71,17 @@ export function Carousel({ pairs }: { pairs: GalleryPair[] }) {
     </section>
   );
 }
+
+/** The same height as the loaded carousel, so nothing below it moves. */
+export const CarouselSkeleton = () => (
+  <div aria-hidden="true">
+    <div className="flex gap-5 overflow-hidden lg:gap-10">
+      {[0, 1].map((slot) => (
+        <div key={slot} className="w-[88%] shrink-0 lg:w-[calc((100%-2.5rem)/2)]">
+          <PairCardSkeleton />
+        </div>
+      ))}
+    </div>
+    <div className="mt-3 h-[44px]" />
+  </div>
+);

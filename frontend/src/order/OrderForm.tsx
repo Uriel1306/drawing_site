@@ -28,7 +28,7 @@ function stageLabel(state: SubmissionState): string | null {
   return null;
 }
 
-export function OrderForm({ config: { pricing, contact } }: { config: SiteConfig }) {
+export function OrderForm({ config: { pricing, contact, pickupLocation } }: { config: SiteConfig }) {
   const location = useLocation();
   const navigate = useNavigate();
   const { state, submit, cancel, reset } = useSubmission();
@@ -209,7 +209,8 @@ export function OrderForm({ config: { pricing, contact } }: { config: SiteConfig
           )}
         </p>
         <p className="hidden text-muted lg:block">
-          זמן הכנה: <BidiText>{contact.turnaroundText}</BidiText>. איסוף עצמי בחולון.
+          זמן הכנה: <BidiText>{contact.turnaroundText}</BidiText>. איסוף עצמי:{' '}
+          <BidiText>{pickupLocation}</BidiText>.
         </p>
         <div className="mt-2 flex gap-3 lg:mt-4">
           <Button type="submit" aria-disabled={busy || waiting || cartIsFull} className="grow">

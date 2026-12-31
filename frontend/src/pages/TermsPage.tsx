@@ -7,7 +7,8 @@ import { Page } from '../layout/Page';
 import { BidiText } from '../ui/BidiText';
 
 export function TermsPage() {
-  const contact = useSiteConfig().config?.contact;
+  const { config } = useSiteConfig();
+  const contact = config?.contact;
   return (
     <Page title="תקנון" heading="תקנון">
       <DraftNotice />
@@ -39,7 +40,8 @@ export function TermsPage() {
       </LegalSection>
       <LegalSection title="איסוף">
         <p>
-          איסוף עצמי בחולון, בתיאום מראש: <Missing>כתובת האיסוף והשעות</Missing>.
+          איסוף עצמי, בתיאום מראש{config ? (<>: <BidiText>{config.pickupLocation}</BidiText></>) : null}.{' '}
+          <Missing>כתובת האיסוף והשעות</Missing>
         </p>
       </LegalSection>
       <LegalSection title="ביטול הזמנה">

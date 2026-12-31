@@ -1,22 +1,38 @@
-import { GALLERY } from '../content/gallery';
 import { Lightbox } from '../gallery/Lightbox';
-import { PairCard } from '../gallery/PairCard';
+import { PairCard, PairCardSkeleton } from '../gallery/PairCard';
+import { useGallery } from '../gallery/useGallery';
 import { Page } from '../layout/Page';
 import { useOverlay } from '../overlay/useOverlay';
-import { ButtonLink } from '../ui/Button';
+import { Button, ButtonLink } from '../ui/Button';
+import { Banner } from '../ui/feedback';
 
 const SIZES = '(min-width: 1024px) 180px, (min-width: 640px) 24vw, 45vw';
+const GRID = 'grid gap-4 sm:grid-cols-2 lg:grid-cols-3';
 
 export function GalleryPage() {
+  const { items, failed, reload } = useGallery();
   const lightbox = useOverlay('lightbox');
-  const index = GALLERY.findIndex((pair) => pair.id === lightbox.id);
+  const index = items?.findIndex((pair) => pair.id === lightbox.id) ?? -1;
   return (
     <Page title="גלריה" heading="הצילום והציור, זה לצד זה">
-      {GALLERY.length === 0 ? (
+      {failed ? (
+        <Banner>
+          <p>העבודות לא נטענו. בדקו את החיבור לאינטרנט ונסו שוב.</p>
+          <Button variant="secondary" className="mt-3" onClick={reload}>
+            ניסיון נוסף
+          </Button>
+        </Banner>
+      ) : !items ? (
+        <div aria-busy="true" className={GRID}>
+          {[0, 1, 2, 3, 4, 5].map((slot) => (
+            <PairCardSkeleton key={slot} />
+          ))}
+        </div>
+      ) : items.length === 0 ? (
         <p className="text-lg">העבודות יעלו לכאן בקרוב. בינתיים אפשר כבר להזמין דיוקן.</p>
       ) : (
-        <ul className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
-          {GALLERY.map((pair, position) => (
+        <ul className={GRID}>
+          {items.map((pair, position) => (
             <li key={pair.id} className="relative">
               <PairCard pair={pair} sizes={SIZES} eager={position === 0} />
               {/* Covers the card, so either picture opens the pair. */}
@@ -34,7 +50,7 @@ export function GalleryPage() {
       <ButtonLink to="/order" className="mt-8 max-sm:w-full">
         להזמנת דיוקן
       </ButtonLink>
-      <Lightbox pair={GALLERY[index]} number={index + 1} onClose={lightbox.close} />
+      <Lightbox pair={items?.[index]} number={index + 1} onClose={lightbox.close} />
     </Page>
   );
 }

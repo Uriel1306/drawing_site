@@ -1,11 +1,11 @@
 # Handoff
 
-- **State:** Phases 0-3 committed (`a3642b1`). Phase 4 done (2026-12-31), uncommitted. Phase 5 not started; wait for approval.
-- **Run:** `npm run db:migrate:local` once for `0003`, then `npm run dev` -> http://localhost:5173 (see README.md). Tests: `npm test`.
-- **Phase 4:** orders, checkout, mock payment, emails, hourly job. Plan: `docs/plans/phase-4-orders-payments.md`; contracts: `docs/ARCHITECTURE.md` §3-4.
-- **Verified:** tests, typecheck, build; on local D1/R2: every payment outcome, cancel-vs-paid races both ways, one-sided mail failure and retry, lost callback found by cron; in Chromium: checkout, price change, 40s wait, closed tab, flagged payment.
-- **Not verified:** a real payment or email provider, inline images in Gmail/Outlook, cron in production, real iPhone, a real `.heic`, screen readers, any deploy.
-- **Launch gate:** the hourly job must have run in production. A real `PaymentAdapter` and `EmailAdapter` must exist; without them ordering is refused.
-- **Owner, before launch:** payment provider (and receipts), email provider with a sending domain, refund rule for a rejected photo, how long files of paid orders are kept, missing texts marked `[להשלמה: ...]`, font choice, permission for the published photos.
-- **For Phase 5:** show `payment_issue` and failed `order_emails`; reuse `toWhatsAppNumber()` from `shared/`; the gallery moves to D1/R2 as its only source (`docs/ARCHITECTURE.md` §5).
+- **State:** Phases 0-4 committed (`767dff6`). Phase 5, its UI redesign and the orders workspace rebuild done (2026-12-31), uncommitted on `main`. Next: Pre-Launch, not planned yet; wait for approval.
+- **Run:** once `npm run db:migrate:local` (for `0004`) and `npm run gallery:import`, then `npm run dev` -> http://localhost:5173, admin at `/admin` (see README.md).
+- **Phase 5:** login, orders workspace, config editor, gallery in D1/R2. Plans: `docs/plans/phase-5-admin.md`, `phase-5-admin-redesign.md`, `phase-5-orders-rebuild.md` (current orders layout); contracts: `docs/ARCHITECTURE.md` §5.
+- **Verified:** tests, typecheck, build; login on local workerd; in Chromium at 390px and 1440px: order review, status, mail resend, payment issue, expired session, unsaved text, config conflict, gallery upload/move/delete, Back with every overlay.
+- **Not verified:** login CPU on a real Workers plan, the `Secure` cookie and `_headers` in production, remote gallery import, Safari (JPEG fallback), real iPhone, `.heic`, screen readers, the CSV in Excel itself.
+- **Launch gates:** `TASKS.md` Phases 4-5: cron has run, login tested on the real plan, real admin secrets, real payment and email adapters.
+- **Owner, before launch:** payment and email providers, refund rule, how long files of paid orders are kept, texts marked `[להשלמה: ...]`, font choice, permission for the published photos, final pickup address (public on the site).
+- **Watch out:** on Windows, Node's `rmSync(recursive)` silently does nothing under this folder's Hebrew path; use `scripts/lib/empty-dir.mjs`.
 - **Open:** `npm audit` reports `ws` through Wrangler (dev only; the offered fix is a downgrade).

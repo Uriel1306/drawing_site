@@ -55,13 +55,16 @@
 - [x] בניית `/checkout` ו-`/order-confirmation` (מסך אישור קצר עם מספר הזמנה בלבד).
 - **Verify:** טסט אוטומטי של Webhook כפול (200 OK בשתי הפעמים, מייל אחד בלבד) + ביטול הזמנה במקביל ל-Webhook של תשלום אינו דורס `paid` + תשלום להזמנה מבוטלת מסומן ב-`payment_issue` + שינוי מחיר/טלפון אחרי הזמנה אינו משנה הזמנה קיימת (`Snapshot`).
 
-## Phase 5 — `/admin` מלא (4 טאבים)
-- [ ] `POST /api/admin/login` / `logout` (אימייל + `ADMIN_PASSWORD_HASH` מ-`.dev.vars`, `SESSION_SECRET`, `timingSafeEqual`, `HttpOnly; Secure; SameSite=Strict`, Rate Limit).
-- [ ] `POST /api/admin/cleanup-orphans` (מאחורי Session): הפעלה ידנית של הניקוי שכבר רץ ב-Cron מ-Phase 4.
-- [ ] טאב 1: הזמנות אחרונות + שינוי `fulfillment_status` (`ConfirmDialog` לפני `cancelled`/`completed`) + חיווי סטטוס מייל ו-`payment_issue`.
-- [ ] טאב 2: בדיקת תמונות להזמנות `paid` לפי `SPEC.md` §6: Thumbnail, פתיחת High-Res והורדת מקור בקישורי `HMAC` שמונפקים מחדש בכל צפייה.
-- [ ] יצירת קשר בלחיצה אחת (מייל / טלפון / WhatsApp) עם מספר ההזמנה; `wa.me` עם נרמול `05x...` -> `9725...`, ספרות בלבד; שימוש ב-`awaiting_approval` הקיים. פורטל העלאה חוזרת ללקוח: v2.
-- [ ] טאב 3: עורך תמחור ופרטי עסק (`PUT /api/admin/config` עם ולידציה ו-`ConfirmDialog` לפני שמירה).
-- [ ] מעבר הגלריה ל-D1/R2 כמקור יחיד: מיגרציה ל-`gallery_items` (ללא כותרת, שני תיאורים, מידות), נתיב קריאה ציבורי, ייבוא הזוגות הקיימים ומחיקת הקבצים הסטטיים.
-- [ ] טאב 4: ניהול גלריה וקרוסלה (העלאה ל-`public-gallery/`, `sort_order`, מחיקה מ-D1 + R2 עם `ConfirmDialog`).
+## Phase 5 — `/admin` מלא (3 עמודים)
+- [x] `POST /api/admin/login` / `logout` (אימייל + `ADMIN_PASSWORD_HASH` מ-`.dev.vars`, `SESSION_SECRET`, `timingSafeEqual`, `HttpOnly; Secure; SameSite=Strict`, Rate Limit).
+- [x] `POST /api/admin/cleanup-orphans` (מאחורי Session): הפעלה ידנית של הניקוי שכבר רץ ב-Cron מ-Phase 4.
+- [x] טאב 1: הזמנות אחרונות + שינוי `fulfillment_status` (`ConfirmDialog` לפני `cancelled`/`completed`) + חיווי סטטוס מייל ו-`payment_issue`.
+- [x] טאב 2: בדיקת תמונות להזמנות `paid` לפי `SPEC.md` §6: Thumbnail, פתיחת High-Res והורדת מקור בקישורי `HMAC` שמונפקים מחדש בכל צפייה.
+- [x] יצירת קשר בלחיצה אחת (מייל / טלפון / WhatsApp) עם מספר ההזמנה; `wa.me` עם נרמול `05x...` -> `9725...`, ספרות בלבד; שימוש ב-`awaiting_approval` הקיים. פורטל העלאה חוזרת ללקוח: v2.
+- [x] טאב 3: עורך תמחור ופרטי עסק (`PUT /api/admin/config` עם ולידציה ו-`ConfirmDialog` לפני שמירה).
+- [x] מעבר הגלריה ל-D1/R2 כמקור יחיד: מיגרציה ל-`gallery_items` (ללא כותרת, שני תיאורים, מידות), נתיב קריאה ציבורי, ייבוא הזוגות הקיימים ומחיקת הקבצים הסטטיים.
+- [x] טאב 4: ניהול גלריה וקרוסלה (העלאה ל-`public-gallery/`, `sort_order`, מחיקה מ-D1 + R2 עם `ConfirmDialog`).
+- [x] ניהול הזמנות: רשימה והזמנה זה לצד זה, חיפוש, ייצוא CSV, שליחת מייל מחדש, סימון תשלום חריג כטופל, ומקום איסוף מה-config.
+- [ ] **תנאי להשקה:** כניסה ל-`/admin` נבדקה בתוכנית ה-Workers האמיתית (אימות הסיסמה צורך כ-40ms CPU; בתוכנית החינמית המגבלה היא 10ms).
+- [ ] **תנאי להשקה:** סודות אמיתיים ל-`ADMIN_EMAIL`, `ADMIN_PASSWORD_HASH` (`npm run admin:hash-password`), `SESSION_SECRET`, ו-`npm run gallery:import -- --remote`.
 - **Verify:** בדיקת `401` ללא סשן על כל נתיב `/api/admin/*` ועל גישה אנונימית ל-`private-orders/*` + עריכת מחיר/טלפון + העלאה ומחיקת פריט גלריה.

@@ -15,7 +15,7 @@ interface SmartImageProps {
   className?: string;
 }
 
-/** A static image over pencil shading. If it is missing, the shading stays and no broken icon shows. */
+/** An image over pencil shading. If it is missing, the shading stays and no broken icon shows. */
 export function SmartImage({ small, large, alt, sizes, eager = false, className = '' }: SmartImageProps) {
   const [failed, setFailed] = useState(false);
   if (failed) return <div role="img" aria-label={alt} className={`hatch ${className}`} />;

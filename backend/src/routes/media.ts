@@ -5,6 +5,13 @@ import { parseObjectKey } from '../lib/object-keys';
 import { streamObject } from '../lib/r2-stream';
 import { nowSeconds } from '../lib/time';
 
+/** `&download=<name>` saves the file instead of showing it. Not signed, because it opens nothing new. */
+function downloadHeader(name: string | undefined, key: string): Record<string, string> {
+  const extension = /\.(\w{1,5})$/.exec(key)?.[1];
+  if (!name || !/^[\w-]{1,60}$/.test(name) || !extension) return {};
+  return { 'Content-Disposition': `attachment; filename="${name}.${extension}"` };
+}
+
 const notFound = () => new HttpError(404, 'NOT_FOUND', 'Not found');
 
 /**
@@ -35,7 +42,10 @@ export const media = new Hono<{ Bindings: Env }>()
     // One answer for every refusal, and R2 is not touched before this point.
     if (!allowed) throw new HttpError(401, 'UNAUTHORIZED', 'Invalid or expired link');
 
-    const response = await streamObject(c.env.STORAGE, key, { 'Cache-Control': 'private, no-store' });
+    const response = await streamObject(c.env.STORAGE, key, {
+      'Cache-Control': 'private, no-store',
+      ...downloadHeader(c.req.query('download'), key),
+    });
     if (!response) throw notFound();
     return response;
   })

@@ -28,6 +28,9 @@ export const contactSchema = z.object({
 export const siteConfigSchema = z.object({
   pricing: pricingSchema,
   contact: contactSchema,
+  // Not inside `contact`: stored order snapshots contain that object, and older ones would stop matching.
+  /** Orders are collected by the customer; there is no shipping (SPEC §1). */
+  pickupLocation: text,
   updatedAt: z.number().int(),
 });
 

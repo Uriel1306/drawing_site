@@ -17,8 +17,10 @@
     "db:migrate:local": "npm run db:migrate:local -w backend",
     "db:seed:local": "npm run db:seed:local -w backend",
     "cron:local": "node scripts/run-cron.mjs",
+    "admin:hash-password": "node scripts/hash-password.mjs",
+    "gallery:import": "node scripts/import-gallery.mjs",
     "typecheck": "npm run setup && node scripts/check-boundaries.mjs && node scripts/check-logical-css.mjs && npm run typecheck --workspaces --if-present && tsc --noEmit -p tests",
-    "build": "npm run setup && npm run build -w frontend && npm run build -w backend",
+    "build": "npm run setup && node scripts/clean-dist.mjs && npm run build -w frontend && npm run build -w backend",
     "test": "vitest run"
   },
   "devDependencies": {

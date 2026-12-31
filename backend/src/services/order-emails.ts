@@ -89,35 +89,46 @@ async function buildMessage(env: Env, orderId: string, recipient: EmailRecipient
 }
 
 /**
- * Sends one mail if it is due and nobody else is sending it. Never rejects because of the mail itself:
- * a failure is recorded and retried later, and does not affect the other recipient.
+ * Sends one mail if nobody else is sending it, and reports whether it tried. Never rejects because of the mail
+ * itself: a failure is recorded and retried later, and does not affect the other recipient.
+ *
+ * Without `manual`, only a mail that is due. With it, any mail, even one already sent, as long as nothing has
+ * happened since the admin saw `expectedAttempts`.
  */
-export async function deliverEmail(env: Env, orderId: string, recipient: EmailRecipient, now: number): Promise<void> {
+export async function deliverEmail(
+  env: Env,
+  orderId: string,
+  recipient: EmailRecipient,
+  now: number,
+  manual?: { expectedAttempts: number },
+): Promise<boolean> {
   const claimed = await env.DB.prepare(
-    `UPDATE order_emails SET attempts = attempts + 1, next_retry_at = ?
-     WHERE order_id = ? AND recipient = ? AND status <> 'sent' AND next_retry_at <= ?
+    `UPDATE order_emails SET attempts = attempts + 1, next_retry_at = ?, lease_until = ?
+     WHERE order_id = ? AND recipient = ? AND lease_until <= ?
+       AND ${manual ? 'attempts = ?' : "status <> 'sent' AND next_retry_at <= ?"}
        AND EXISTS (SELECT 1 FROM orders WHERE id = order_id AND payment_status = 'paid')`,
   )
-    .bind(now + LEASE_SECONDS, orderId, recipient, now)
+    .bind(now + LEASE_SECONDS, now + LEASE_SECONDS, orderId, recipient, now, manual ? manual.expectedAttempts : now)
     .run();
-  if (claimed.meta.changes === 0) return;
+  if (claimed.meta.changes === 0) return false;
 
   try {
     await emailAdapter(env).send(await buildMessage(env, orderId, recipient, now));
   } catch (error) {
     console.error(`Mail to ${recipient} of order ${orderId} failed:`, error);
     await env.DB.prepare(
-      "UPDATE order_emails SET status = 'failed', next_retry_at = ?, last_error = ? WHERE order_id = ? AND recipient = ?",
+      "UPDATE order_emails SET status = 'failed', next_retry_at = ?, lease_until = 0, last_error = ? WHERE order_id = ? AND recipient = ?",
     )
       .bind(now + RETRY_SECONDS, String(error).slice(0, 500), orderId, recipient)
       .run();
-    return;
+    return true;
   }
   await env.DB.prepare(
-    "UPDATE order_emails SET status = 'sent', sent_at = ?, last_error = NULL WHERE order_id = ? AND recipient = ?",
+    "UPDATE order_emails SET status = 'sent', sent_at = ?, lease_until = 0, last_error = NULL WHERE order_id = ? AND recipient = ?",
   )
     .bind(now, orderId, recipient)
     .run();
+  return true;
 }
 
 export async function deliverOrderEmails(env: Env, orderId: string, now: number): Promise<void> {

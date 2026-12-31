@@ -210,7 +210,7 @@ export function CheckoutForm({ config, items, total, onPriceChanged }: CheckoutF
           התשלום מתבצע בדף מאובטח של חברת הסליקה, ופרטי הכרטיס לא עוברים דרך האתר. {PHOTO_REVIEW_SHORT}
         </p>
         <p className="mt-1 text-muted">
-          איסוף עצמי בחולון. זמן הכנה: <BidiText>{config.contact.turnaroundText}</BidiText>.
+          איסוף עצמי: <BidiText>{config.pickupLocation}</BidiText>. זמן הכנה: <BidiText>{config.contact.turnaroundText}</BidiText>.
         </p>
       </div>
     </form>

@@ -67,7 +67,8 @@ function Paid({ status }: { status: OrderStatus }) {
         {config ? (
           <>
             {' '}
-            זמן ההכנה הוא <BidiText>{config.contact.turnaroundText}</BidiText>, ואעדכן אתכם כשאפשר לבוא לאסוף בחולון.
+            זמן ההכנה הוא <BidiText>{config.contact.turnaroundText}</BidiText>, ואעדכן אתכם כשאפשר לבוא לאסוף. מקום
+            האיסוף: <BidiText>{config.pickupLocation}</BidiText>.
           </>
         ) : null}
       </p>

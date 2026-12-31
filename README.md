@@ -13,6 +13,9 @@ npm install
 npm run db:migrate:local
 ```
 ```powershell
+npm run gallery:import
+```
+```powershell
 npm run dev
 ```
 
@@ -21,6 +24,8 @@ Open <http://localhost:5173>. Vite forwards `/api/*` to the Worker on `127.0.0.1
 After pulling changes that add a migration, run `npm run db:migrate:local` again. `npm run dev` also adds new settings to an existing `backend/.dev.vars`; restart it after editing that file.
 
 The migration also seeds the default configuration. `npm run db:seed:local` restores it if the row is missing, without overwriting edits.
+
+`gallery:import` fills the gallery from `seed/gallery/` and does nothing when it already has pairs.
 
 Other commands: `npm test`, `npm run typecheck`, `npm run build`.
 
@@ -35,9 +40,17 @@ npm run cron:local
 npm run cron:local -- --hours=2
 ```
 
+## Admin
+
+Open <http://localhost:5173/admin>. The local email and password are in `backend/.dev.vars.example`; they are refused outside local. For production, this prints a value for `ADMIN_PASSWORD_HASH`:
+
+```powershell
+npm run admin:hash-password
+```
+
 ## Reset local data
 
-All local D1 and R2 data lives in `backend/.wrangler/state`. Resetting deletes every local order, upload and config edit. Stop `npm run dev` first.
+All local D1 and R2 data lives in `backend/.wrangler/state`. Resetting deletes every local order, upload, gallery pair and config edit. Stop `npm run dev` first.
 
 ```powershell
 Remove-Item -Recurse -Force backend\.wrangler\state

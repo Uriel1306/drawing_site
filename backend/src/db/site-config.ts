@@ -10,6 +10,7 @@ interface SiteConfigRow {
   business_email: string;
   whatsapp_url: string;
   turnaround_text: string;
+  pickup_location: string;
   updated_at: number;
 }
 
@@ -36,6 +37,7 @@ export async function readSiteConfig(db: D1Database): Promise<SiteConfig> {
         whatsappUrl: row.whatsapp_url,
         turnaroundText: row.turnaround_text,
       },
+      pickupLocation: row.pickup_location,
       updatedAt: row.updated_at,
     });
   } catch (error) {
