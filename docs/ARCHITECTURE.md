@@ -12,7 +12,7 @@ prod:  browser -> Worker -> /api/* : Hono -> D1 / R2 / adapters
 
 ```
 package.json      npm workspaces: frontend, backend, shared
-frontend/         React + Vite SPA; public/models/ (gitignored); dist/ (build output)
+frontend/         React + Vite SPA; src/images/ (photo pipeline); dist/ (build output)
 backend/          Hono Worker; wrangler.toml; .dev.vars; .wrangler/state (local D1 + R2)
 shared/src/       price calculation, types, Zod schemas, error codes
 migrations/       D1 schema + seed SQL
@@ -49,8 +49,8 @@ sequenceDiagram
     participant E as EmailAdapter
     participant A as Admin
 
-    B->>B: validate, HEIC decode to display JPEG
-    B->>B: MediaPipe queue (singleton), thumbnail
+    B->>B: validate, one photo at a time
+    B->>B: HEIC to display JPEG, thumbnail
     B->>W: POST /api/uploads (raw, display, thumb)
     W->>S: put private-orders/...
     W->>D: insert pending_uploads
@@ -64,7 +64,9 @@ sequenceDiagram
     W->>D: conditional update pending to paid
     W->>E: customer and studio mail (inline thumb, signed high-res URL)
     W->>D: record email status
-    A->>W: order and display image (session)
+    A->>W: open paid order (session)
+    W-->>A: order with fresh signed links
+    A->>W: GET /api/media/private/... (signed)
     W->>S: get private-orders/...
     W-->>A: stream
 ```
@@ -75,17 +77,18 @@ sequenceDiagram
 | --- | --- | --- |
 | `order_raw` | the file the customer chose, unchanged | admin download |
 | `order_display` | full-size JPEG decoded from HEIC/HEIF | admin viewer, email high-res link |
-| `order_thumb` | compressed JPEG, well under 100KB | admin list, inline in email |
+| `order_thumb` | compressed JPEG, under 102399 bytes | admin list, inline in email |
 
 For non-HEIC files no second copy is uploaded: `display_object_key` equals `raw_object_key`. The display JPEG must fit the same size limit as any upload, so the browser lowers quality or dimensions if needed.
 
-### Client-side vision and HEIC
+### Client-side image pipeline
 
-- HEIC/HEIF is detected by MIME type **or** extension (Windows may send an empty MIME). Only then is the decoder loaded with a dynamic `import()`.
-- WASM and `.task` files come from `frontend/public/models/`, filled once by `scripts/fetch-models.mjs`. No runtime CDN.
-- `@mediapipe/tasks-vision` detectors are created once per page and fed one image at a time.
-- Every object URL is revoked when its image is processed, replaced or removed, including on error.
-- Classification is advisory client data. The server does not trust it.
+`preparePhoto(file, signal?)` in `frontend/src/images/` returns `{ raw, display, thumb }`; `display` is `null` when the raw file doubles as the display image. Limits and accepted formats come from `shared/src/uploads.ts`.
+
+- HEIC/HEIF is recognised by MIME type **or** extension (Windows may send an empty MIME). The browser's own decoder is tried first; the bundled one is loaded with a dynamic `import()` only if that fails.
+- EXIF orientation is applied by the browser when it decodes, so canvas output is upright.
+- Thumbnail and display JPEGs go through a bounded quality and dimension ladder. The canvas is capped at 16,777,216 pixels (iOS limit).
+- Photos are processed one at a time, and every object URL the pipeline creates is revoked in `finally`, including on error and cancellation. (`heic-to` itself keeps one URL per page for its worker.)
 
 ### Server-side guarantees
 
@@ -166,7 +169,7 @@ Path B - abandoned orders
 | Prefix | Read access | Written by |
 | --- | --- | --- |
 | `public-gallery/*` | anyone, through the Worker | admin |
-| `private-orders/*` | admin session or valid signature | customer upload |
+| `private-orders/*` | valid signature, issued in an admin session or an order email | customer upload |
 | `private-orders/_dev-emails/*` | same as above | `ConsoleEmailAdapter`, local only |
 
 The bucket has no public access.
@@ -182,6 +185,8 @@ GET /api/media/private/:key?exp=<unix seconds>&sig=<hex>
 - `sig = HMAC-SHA256(MEDIA_SIGNING_SECRET, key + "\n" + exp)` via `crypto.subtle`, never covering the host. `:key` is URL-encoded on issue and decoded once on receipt.
 - Check in order, failing with the same error and without reading R2: `exp > now`; key starts with `private-orders/` with no `..`, `\` or empty segments; `crypto.subtle.verify` (constant-time). A missing secret fails closed.
 - Stream `env.STORAGE.get(key)` with the stored `Content-Type`, `Cache-Control: private, no-store`, `X-Content-Type-Options: nosniff` and `Content-Security-Policy: sandbox`.
+
+Admin links are issued per order view and last 15 minutes; email links last 14 days. If an admin link expires while the page is open, the page refetches the order once and retries. "Open" uses the display image, because Windows browsers usually cannot show a raw HEIC.
 
 ### Public media
 
@@ -247,8 +252,8 @@ binding = "STORAGE"
 
 | Package | May import | Must not import |
 | --- | --- | --- |
-| `frontend/` | `shared/`, React, MediaPipe, HEIC decoder | `backend/`, Worker/D1/R2 types or modules |
-| `backend/` | `shared/`, Hono, Workers types | `frontend/`, React, MediaPipe, DOM APIs, Node built-ins |
+| `frontend/` | `shared/`, React, HEIC decoder | `backend/`, Worker/D1/R2 types or modules |
+| `backend/` | `shared/`, Hono, Workers types | `frontend/`, React, DOM APIs, Node built-ins |
 | `shared/` | pure TS libraries (Zod) | `frontend/`, `backend/`, platform or DOM APIs |
 
 `scripts/*.mjs` are the only place Node APIs are allowed. Application code never imports them.

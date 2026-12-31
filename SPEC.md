@@ -13,11 +13,11 @@
 
 ## 2. סטאק טכנולוגי ומבנה Monorepo (Local-First)
 - **Workspaces (`npm workspaces`):**
-  - `frontend/` — React + Vite + TypeScript + Tailwind CSS (RTL) + `@mediapipe/tasks-vision` + המרת `HEIC` דינמית
+  - `frontend/` — React + Vite + TypeScript + Tailwind CSS (RTL) + המרת `HEIC` דינמית
   - `backend/` — Hono על Cloudflare Worker (`backend/wrangler.toml`, `backend/.dev.vars.example`)
   - `shared/` — פונקציית `calculateItemTotal()`, טיפוסים וסכמות ולידציה (`Zod`) ב-`shared/src/` — מקור האמת לחוזי ה-API
   - `migrations/` — מיגרציות ו-Seed ל-D1
-  - `scripts/` — `seed-gallery-from-csv.mjs`, `calibrate-vision.mjs`, `fetch-models.mjs`
+  - `scripts/` — `seed-gallery-from-csv.mjs`
 - **Local Dev Routing:** שרת Vite מעביר `/api/*` בפרוקסי ל-`wrangler dev` (`http://127.0.0.1:8787`) כדי שעוגיות `HttpOnly; SameSite=Strict` של `/admin` יעבדו זהה לוקאלית ללא CORS פתוח.
 - **DB:** Cloudflare D1 (`DB`, SQLite מקומי תחת `backend/.wrangler/state`).
 - **Storage:** Cloudflare R2 (`STORAGE`) עם הפרדת קידומות קשיחה:
@@ -55,25 +55,23 @@
    - `payment_status`: `pending_payment` / `paid` / `failed` / `cancelled`
    - `fulfillment_status`: `new` / `in_progress` / `awaiting_approval` / `ready_for_pickup` / `completed` / `cancelled`
    - פרטי לקוח: `customer_first_name`, `customer_email`, `customer_phone` (חובה); `customer_last_name`, `customer_notes` (רשות)
-3. `order_items` (`id`, `order_id FK`, שדות Snapshot למידה/מסגרת/מחיר, `figures_count`, `item_total_ils`, `raw_object_key`, `display_object_key` (זהה ל-raw כשאינו `HEIC`), `thumb_object_key`, `detected_subject`, `detected_count`, `warnings_json`, `user_acknowledged_warnings`)
+3. `order_items` (`id`, `order_id FK`, שדות Snapshot למידה/מסגרת/מחיר, `figures_count`, `item_total_ils`, `raw_object_key`, `display_object_key` (זהה ל-raw כשאינו `HEIC`), `thumb_object_key`)
 4. `pending_uploads` (`object_key PK`, `content_type`, `size_bytes`, `purpose`: `order_raw` / `order_display` / `order_thumb`, `claimed_by_order_id`, `created_at`) — קבצים שלא שויכו להזמנה תוך 48 שעות אינם קבילים להזמנה ונמחקים בניקוי יתומים
 5. `gallery_items` (`id`, `title`, `alt_text`, `original_object_key`, `drawing_object_key`, `size_label`, `show_in_gallery`, `show_in_carousel`, `sort_order`, `created_at`) — Seed מקובץ האקסל/CSV של המשתמש בלבד
 6. `admin_sessions` (`token_hash PK`, `email`, `expires_at`, `created_at`)
 7. `rate_limits` (`key PK`, `window_start`, `count`) — הגבלת קצב (התחברות אדמין והעלאות)
 
-## 5. זרימת אימות וסיווג תמונה (`Zero-Click Vision` + `HEIC`)
-- **ללא בחירה ידנית של "אדם / חיית מחמד".**
+## 5. עיבוד תמונה בצד לקוח (`HEIC` + Thumbnail)
 - העלאה חובה (`<= 20MB`, פורמטים: `jpg, jpeg, png, webp, heic, heif`). כשל/פורמט לא נתמך/משקל חורג = **Hard Stop**.
-- **מודלים מקומיים (`Local-First`):** קבצי ה-WASM וה-`.task` של `MediaPipe` מוגשים מקומית מתוך `frontend/public/models/` (באמצעות סקריפט הורדה חד-פעמי `scripts/fetch-models.mjs`, מוחרגים מ-Git ב-`.gitignore`) — ללא תלות ב-CDN בזמן ריצה.
-- **המרת `HEIC`/`HEIF` מותנית בצד לקוח:** טעינה דינמית (`import()`) של ספריית פענוח (כמו `heic-to` או `heic2any`) רק כשמזוהה `HEIC`/`HEIF` לפי **MIME type או סיומת קובץ** (`.heic`/`.heif`, כי ב-Windows MIME עשוי להגיע ריק), לפני יצירת ה-Thumbnail וההרצה ב-MediaPipe. ה-JPEG המפוענח בגודל מלא מועלה בנוסף למקור כ-`order_display` (לצפייה באדמין).
-- עיבוד סדרתי (תמונה אחת בכל פעם בתור) + `Singleton` למודלי `MediaPipe` + `URL.revokeObjectURL()` לשחרור זיכרון במובייל.
-- סיווג אוטומטי ל-`human | pet | mixed | unknown`:
-  - `human`: `Face Landmarker` (ספירה, מרחק עיניים בפיקסלים, זווית פנים, חדות)
-  - `pet`: `Object Detector` (זיהוי חיה, יחס שטח bounding box, בהירות, חדות)
-  - `mixed`: שניהם יחד
-- **אזהרה רכה בלבד (Soft Warning):** איכות נמוכה מציגה אזהרה + תיבת אישור משתמש; לא חוסמת לקוח משלם.
-- **מילוי אוטומטי:** מספר הדמויות מתמלא אוטומטית מהזיהוי וניתן לעריכה ידנית.
-- **סקריפט כיול:** `scripts/calibrate-vision.mjs` (או עמוד HTML ייעודי) להרצה עתידית על תיקיות `approved/` ו-`rejected/` (בני אדם + חיות מחמד).
+- **`HEIC`/`HEIF`:** מזוהה לפי **MIME type או סיומת קובץ** (ב-Windows ה-MIME עשוי להגיע ריק). קודם מנסים פענוח מובנה בדפדפן; רק אם נכשל נטענת ספריית הפענוח ב-`import()` דינמי.
+- **כיוון (`EXIF`):** מנורמל בפענוח הדפדפן ובציור ל-canvas.
+- **תוצרים:**
+  - `order_raw` — קובץ המקור, ללא שינוי.
+  - `order_display` — JPEG מפוענח עד 20MB, נוצר רק ל-`HEIC`/`HEIF`. ב-`JPEG`/`PNG`/`WEBP` הוא זהה ל-raw ואינו מועלה שוב.
+  - `order_thumb` — JPEG קטן מ-`102399` בייט, בלולאת הקטנה חסומה של איכות ומידות.
+- עיבוד סדרתי (תמונה אחת בכל פעם) ושחרור כל `objectURL` ב-`finally`, גם בשגיאה ובביטול.
+- **מספר הדמויות נבחר ידנית בלבד** (`1..max_figures_per_image`, דינמי מה-config). אין ספירה או ניחוש אוטומטיים.
+- התאמת התמונה לציור נבדקת ידנית ב-`/admin` אחרי התשלום (§6).
 
 ## 6. נתיבי מסכים (UI/UX, RTL ונגישות)
 - **רכיב משותף `ConfirmDialog`:** פופ-אפ אישור פנימי ונגיש (ללא `window.confirm`) לכל פעולה קריטית: הסרת פריט מעגלה, מחיקת תמונה מהגלריה, שמירת שינויי מחירים/פרטי עסק, ושינוי סטטוס הזמנה ל-`cancelled` / `completed`.
@@ -86,7 +84,12 @@
 - `/admin` (אימייל + סיסמה קבועה מ-`.dev.vars`/Secrets ב-`HttpOnly; SameSite=Strict` + `timingSafeEqual` + Rate Limit):
   - **דגל `Secure` בעוגיית הסשן:** מופעל תמיד ב-Production, ומוסר רק כשמוגדר במפורש `ENVIRONMENT=local` ב-`backend/.dev.vars` והבקשה אינה `https:` (מאפשר בדיקה מהטלפון על HTTP ברשת הביתית `192.168.1.x` בלי לפתוח פרצה ב-Production).
   1. הזמנות אחרונות + שינוי `fulfillment_status` (עם `ConfirmDialog` ל-`cancelled`/`completed`) + חיווי כשל מייל
-  2. תצוגת High-Res לציור + הורדת תמונת מקור
+  2. בדיקת תמונות אחרי תשלום (רק להזמנות עם `payment_status = 'paid'`):
+     - Thumbnail לכל פריט, פתיחת High-Res (`display_object_key`) והורדת המקור (`raw_object_key`) דרך `/api/media/private/*`. השרת מנפיק קישורי `HMAC` חדשים ל-15 דקות בכל צפייה בהזמנה; קישור שפג — ההזמנה נטענת מחדש פעם אחת.
+     - יצירת קשר עם הלקוח בלחיצה אחת לבקשת תמונה ברורה יותר: מייל ו-WhatsApp עם טקסט מוכן הכולל את מספר ההזמנה `SB-...`, וטלפון (`tel:` אינו תומך בטקסט, ולכן מספר ההזמנה מוצג לידו). הכפתורים באדמין בלבד.
+     - קישורי `wa.me` חייבים לנרמל טלפון ישראלי: `05x...` -> `9725...`, ספרות בלבד.
+     - בזמן המתנה לתמונה חלופית האדמין מעביר ידנית ל-`fulfillment_status = 'awaiting_approval'` הקיים (ללא ערך enum חדש).
+     - אין ב-MVP פורטל להעלאה חוזרת על ידי הלקוח (v2, אחרי ההשקה).
   3. עורך תמחור ופרטי עסק (`site_config`: גדלים, מסגרות, תוספת דמות, מקס' דמויות, טלפון, מייל, קישור וואטסאפ, זמן הכנה — ולידציה + `ConfirmDialog` בשמירה)
   4. ניהול גלריה וקרוסלה (העלאה, עריכת `sort_order`, דגלי הצגה, מחיקה גם מ-R2 עם `ConfirmDialog`)
 
@@ -94,6 +97,7 @@
 
 ## 7. שמורות API ותשלום
 - **תנאי מוקדם להזמנה:** כל `raw_object_key`, `display_object_key` ו-`thumb_object_key` חייבים להיות קיימים ב-`pending_uploads` וב-R2 לפני יצירת `pending_payment`.
+- **כמות דמויות:** כל פריט ב-`POST /api/orders` כולל `selectedFiguresCount` בלבד — הבחירה הידנית של הלקוח, מספר שלם `1..max_figures_per_image` לפי ה-config הנוכחי. הסכמה קשיחה (strict): שדה לא מוכר נדחה ב-`VALIDATION_FAILED`. השרת מעביר אותו ל-`calculateItemTotal()` ושומר ב-`figures_count`.
 - **Idempotency ב-Webhook:** `POST /api/payments/webhook` מאמת חתימה; אם ההזמנה כבר `paid` מחזיר `200 OK` ללא שליחה חוזרת של מיילים.
 - **כשל מייל לא מפיל Webhook:** שגיאה בשליחה נרשמת ב-`email_*_status = 'failed'` ו-`email_last_error` ב-D1, ומוצגת באדמין.
 - **מיילים (ללקוח ולסטודיו):** `order_thumb` (JPEG דחוס, הרבה מתחת ל-100KB) מוטמע inline (`CID`) כדי שלא יישבר בעתיד; רק ה-High-Res (`display_object_key`) מקושר ב-URL חתום `HMAC-SHA256` ל-14 יום, ותמיד נגיש ב-`/admin`. לעולם לא מצרפים את קובץ המקור (עד 20MB). ללא כפתור וואטסאפ.

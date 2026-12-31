@@ -83,8 +83,6 @@ frontend/
   src/vite-env.d.ts
 ```
 
-`fetch-models.mjs` and `calibrate-vision.mjs` belong to Phase 2.
-
 ---
 
 ### Task 1: Workspace root and path gate
@@ -288,11 +286,7 @@ CREATE TABLE order_items (
   item_total_ils INTEGER NOT NULL CHECK (item_total_ils >= 0),
   raw_object_key TEXT NOT NULL CHECK (raw_object_key GLOB 'private-orders/*'),
   display_object_key TEXT NOT NULL CHECK (display_object_key GLOB 'private-orders/*'),
-  thumb_object_key TEXT NOT NULL CHECK (thumb_object_key GLOB 'private-orders/*'),
-  detected_subject TEXT NOT NULL CHECK (detected_subject IN ('human', 'pet', 'mixed', 'unknown')),
-  detected_count INTEGER NOT NULL CHECK (detected_count >= 0),
-  warnings_json TEXT NOT NULL DEFAULT '[]' CHECK (json_valid(warnings_json)),
-  user_acknowledged_warnings INTEGER NOT NULL DEFAULT 0 CHECK (user_acknowledged_warnings IN (0, 1))
+  thumb_object_key TEXT NOT NULL CHECK (thumb_object_key GLOB 'private-orders/*')
 );
 CREATE INDEX idx_order_items_order ON order_items (order_id);
 

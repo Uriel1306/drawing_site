@@ -6,5 +6,4 @@ backend/.dev.vars
 dist/
 frontend/dist/
 *.local
-frontend/public/models/
 worker-configuration.d.ts

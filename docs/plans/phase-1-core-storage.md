@@ -15,7 +15,7 @@ Phase 0 (commit `086b482`) gave us the monorepo, local D1/R2, the 7-table schema
 
 - `backend/`: Web Standards only. `shared/`: imports `zod` only. `scripts/check-boundaries.mjs` stays green.
 - No Unix-only syntax in `package.json`. Project path contains Hebrew and spaces: never use `new URL(...).pathname` as a file path.
-- **Non-goals:** no CORS changes, no `DELETE /api/uploads/:key`, no cleanup HTTP route or `scheduled()` handler, no HEIC/MediaPipe, no UI, no new migration.
+- **Non-goals:** no CORS changes, no `DELETE /api/uploads/:key`, no cleanup HTTP route or `scheduled()` handler, no HEIC conversion, no UI, no new migration.
 - No commits unless asked. Stop after Phase 1.
 
 ## File tree

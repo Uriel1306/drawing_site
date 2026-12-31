@@ -6,6 +6,15 @@ export const UPLOAD_CONTENT_TYPES = ['image/jpeg', 'image/png', 'image/webp', 'i
 export type UploadPurpose = (typeof UPLOAD_PURPOSES)[number];
 export type UploadContentType = (typeof UPLOAD_CONTENT_TYPES)[number];
 
+/** Lowercase file extensions per type, for files whose MIME type is missing (common for HEIC on Windows). */
+export const UPLOAD_EXTENSIONS: Record<UploadContentType, readonly string[]> = {
+  'image/jpeg': ['jpg', 'jpeg'],
+  'image/png': ['png'],
+  'image/webp': ['webp'],
+  'image/heic': ['heic'],
+  'image/heif': ['heif'],
+};
+
 /** Both limits are inclusive and match the CHECK constraints on pending_uploads. */
 export const MAX_UPLOAD_BYTES = 20 * 1024 * 1024;
 export const THUMB_MAX_BYTES = 100 * 1024 - 1;

@@ -24,7 +24,6 @@ const rules = {
 
   backend: (name) =>
     (isAny(name, ['@shira/frontend', 'react', 'react-dom']) && 'frontend or React module') ||
-    (name.startsWith('@mediapipe/') && 'browser vision module') ||
     (isBuiltin(name) && 'Node built-in') ||
     false,
 
