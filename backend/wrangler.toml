@@ -1,0 +1,19 @@
+name = "shira-black-and-white"
+main = "src/index.ts"
+compatibility_date = "2026-12-31"
+
+[assets]
+directory = "../frontend/dist"
+binding = "ASSETS"
+not_found_handling = "single-page-application"
+run_worker_first = ["/api/*"]
+
+[[d1_databases]]
+binding = "DB"
+database_name = "shira-db"
+database_id = "local-shira-db" # replace at first deploy; local data is keyed by this value
+migrations_dir = "../migrations"
+
+[[r2_buckets]]
+binding = "STORAGE"
+bucket_name = "shira-storage"

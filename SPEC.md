@@ -15,14 +15,14 @@
 - **Workspaces (`npm workspaces`):**
   - `frontend/` — React + Vite + TypeScript + Tailwind CSS (RTL) + `@mediapipe/tasks-vision` + המרת `HEIC` דינמית
   - `backend/` — Hono על Cloudflare Worker (`backend/wrangler.toml`, `backend/.dev.vars.example`)
-  - `shared/` — פונקציית `calculateItemTotal()`, טיפוסים וסכמות ולידציה משותפות
+  - `shared/` — פונקציית `calculateItemTotal()`, טיפוסים וסכמות ולידציה (`Zod`) ב-`shared/src/` — מקור האמת לחוזי ה-API
   - `migrations/` — מיגרציות ו-Seed ל-D1
-  - `scripts/` — `seed-gallery-from-csv.mjs`, `cleanup-orphans.mjs`, `calibrate-vision.mjs`, `fetch-models.mjs`
+  - `scripts/` — `seed-gallery-from-csv.mjs`, `calibrate-vision.mjs`, `fetch-models.mjs`
 - **Local Dev Routing:** שרת Vite מעביר `/api/*` בפרוקסי ל-`wrangler dev` (`http://127.0.0.1:8787`) כדי שעוגיות `HttpOnly; SameSite=Strict` של `/admin` יעבדו זהה לוקאלית ללא CORS פתוח.
 - **DB:** Cloudflare D1 (`DB`, SQLite מקומי תחת `backend/.wrangler/state`).
 - **Storage:** Cloudflare R2 (`STORAGE`) עם הפרדת קידומות קשיחה:
   - `public-gallery/*` — קריאה ציבורית (גלריה וקרוסלה בלבד)
-  - `private-orders/*` — פרטי לחלוטין (תמונות לקוחות; נגיש רק דרך Admin Session או קישור חתום קצר-מועד)
+  - `private-orders/*` — פרטי לחלוטין (תמונות לקוחות; נגיש רק דרך Admin Session או קישור חתום מוגבל בזמן)
 - **חתימת קישורים פרטיים ב-R2 (ללא `aws4fetch` / S3 Presigned URLs):**
   - ה-Worker מנפיק ומאמת קישורים חתומים ב-`HMAC-SHA256` דרך Web Crypto (`crypto.subtle`) עם `MEDIA_SIGNING_SECRET`:
     `GET /api/media/private/:key?exp=<unix>&sig=<hex>`
@@ -32,7 +32,7 @@
   - `EmailAdapter`: לוקאלית `ConsoleEmailAdapter` (מדפיס לטרמינל ושומר תצוגת HTML מקומית). ב-Production יוחלף בספק חיצוני (Resend / Postmark).
 
 ## 3. מקור אמת יחיד (`SITE_CONFIG_SSOT`: תמחור + פרטי עסק)
-נשמר בטבלת `site_config` (שורה יחידה `id = 1`) ב-D1 וניתן לעריכה מלאה מ-`/admin` (בליווי `ConfirmDialog` לפני שמירה):
+נשמר בטבלת `site_config` (שורה יחידה `id = 1`) ב-D1 וניתן לעריכה מלאה מ-`/admin` (בליווי `ConfirmDialog` לפני שמירה). ב-API ובסכמות `shared/` השדות מחולקים לוגית ל-`pricing` ול-`contact`:
 - **תמחור Seed התחלתי:**
   - `small`: "ציור קטן" | `13×18 ס״מ` | `100` ₪
   - `large`: "ציור גדול" | `A4` | `150` ₪
@@ -49,19 +49,23 @@
 - **שמורת Snapshot (חובה):** בעת יצירת הזמנה, השרת מחשב מחדש את המחירים (מתעלם ממחיר מהלקוח) ושומר עותק קשיח (`config_snapshot_json` + שדות Snapshot ב-`order_items`). עדכון עתידי ב-`/admin` לא משנה הזמנות עבר.
 
 ## 4. סכמת מסד נתונים (D1)
-6 טבלאות:
+7 טבלאות:
 1. `site_config` (`id=1`, `sizes_json`, `frames_json`, `extra_figure_fee_ils`, `max_figures_per_image`, `business_phone`, `business_email`, `whatsapp_url`, `turnaround_text`, `updated_at`)
 2. `orders` (`id`, `order_number` בפורמט `SB-2026-XXXXXX`, `payment_status`, `fulfillment_status`, פרטי לקוח, `subtotal_ils`, `total_ils`, `config_snapshot_json`, `payment_provider`, `payment_ref UNIQUE`, `email_customer_status`, `email_studio_status`, `email_last_error`, `created_at`, `paid_at`)
-3. `order_items` (`id`, `order_id FK`, שדות Snapshot למידה/מסגרת/מחיר, `figures_count`, `item_total_ils`, `raw_object_key`, `thumb_object_key`, `detected_subject`, `detected_count`, `warnings_json`, `user_acknowledged_warnings`)
-4. `pending_uploads` (`object_key PK`, `content_type`, `size_bytes`, `purpose`, `claimed_by_order_id`, `created_at`) — לניקוי קבצים יתומים אחרי 24 שעות
+   - `payment_status`: `pending_payment` / `paid` / `failed` / `cancelled`
+   - `fulfillment_status`: `new` / `in_progress` / `awaiting_approval` / `ready_for_pickup` / `completed` / `cancelled`
+   - פרטי לקוח: `customer_first_name`, `customer_email`, `customer_phone` (חובה); `customer_last_name`, `customer_notes` (רשות)
+3. `order_items` (`id`, `order_id FK`, שדות Snapshot למידה/מסגרת/מחיר, `figures_count`, `item_total_ils`, `raw_object_key`, `display_object_key` (זהה ל-raw כשאינו `HEIC`), `thumb_object_key`, `detected_subject`, `detected_count`, `warnings_json`, `user_acknowledged_warnings`)
+4. `pending_uploads` (`object_key PK`, `content_type`, `size_bytes`, `purpose`: `order_raw` / `order_display` / `order_thumb`, `claimed_by_order_id`, `created_at`) — קבצים שלא שויכו להזמנה תוך 48 שעות אינם קבילים להזמנה ונמחקים בניקוי יתומים
 5. `gallery_items` (`id`, `title`, `alt_text`, `original_object_key`, `drawing_object_key`, `size_label`, `show_in_gallery`, `show_in_carousel`, `sort_order`, `created_at`) — Seed מקובץ האקסל/CSV של המשתמש בלבד
 6. `admin_sessions` (`token_hash PK`, `email`, `expires_at`, `created_at`)
+7. `rate_limits` (`key PK`, `window_start`, `count`) — הגבלת קצב (התחברות אדמין והעלאות)
 
 ## 5. זרימת אימות וסיווג תמונה (`Zero-Click Vision` + `HEIC`)
 - **ללא בחירה ידנית של "אדם / חיית מחמד".**
 - העלאה חובה (`<= 20MB`, פורמטים: `jpg, jpeg, png, webp, heic, heif`). כשל/פורמט לא נתמך/משקל חורג = **Hard Stop**.
 - **מודלים מקומיים (`Local-First`):** קבצי ה-WASM וה-`.task` של `MediaPipe` מוגשים מקומית מתוך `frontend/public/models/` (באמצעות סקריפט הורדה חד-פעמי `scripts/fetch-models.mjs`, מוחרגים מ-Git ב-`.gitignore`) — ללא תלות ב-CDN בזמן ריצה.
-- **המרת `HEIC`/`HEIF` מותנית בצד לקוח:** טעינה דינמית (`import()`) של ספריית פענוח (כמו `heic-to` או `heic2any`) רק כשמזוהה `HEIC`/`HEIF` לפי **MIME type או סיומת קובץ** (`.heic`/`.heif`, כי ב-Windows MIME עשוי להגיע ריק), לפני יצירת ה-Thumbnail וההרצה ב-MediaPipe.
+- **המרת `HEIC`/`HEIF` מותנית בצד לקוח:** טעינה דינמית (`import()`) של ספריית פענוח (כמו `heic-to` או `heic2any`) רק כשמזוהה `HEIC`/`HEIF` לפי **MIME type או סיומת קובץ** (`.heic`/`.heif`, כי ב-Windows MIME עשוי להגיע ריק), לפני יצירת ה-Thumbnail וההרצה ב-MediaPipe. ה-JPEG המפוענח בגודל מלא מועלה בנוסף למקור כ-`order_display` (לצפייה באדמין).
 - עיבוד סדרתי (תמונה אחת בכל פעם בתור) + `Singleton` למודלי `MediaPipe` + `URL.revokeObjectURL()` לשחרור זיכרון במובייל.
 - סיווג אוטומטי ל-`human | pet | mixed | unknown`:
   - `human`: `Face Landmarker` (ספירה, מרחק עיניים בפיקסלים, זווית פנים, חדות)
@@ -89,7 +93,10 @@
 - **חוקי עיצוב ונגישות:** פלטה מונוכרומטית (`#FAFAFA`, `#111111`, `#525252` עם ניגודיות >= `4.5:1`), גופן `Heebo`/`Assistant`, `dir="rtl" lang="he"`, Tailwind Logical Properties בלבד (`ms-`/`me-`/`ps-`/`pe-`/`text-start`), `dir="ltr" tabular-nums` על מחירים/מידות/טלפונים/מיילים, קלטים `>= 16px`, `aria-label` ו-`role="alert"` לשגיאות.
 
 ## 7. שמורות API ותשלום
-- **תנאי מוקדם להזמנה:** כל `raw_object_key` ו-`thumb_object_key` חייבים להיות קיימים ב-`pending_uploads` וב-R2 לפני יצירת `pending_payment`.
+- **תנאי מוקדם להזמנה:** כל `raw_object_key`, `display_object_key` ו-`thumb_object_key` חייבים להיות קיימים ב-`pending_uploads` וב-R2 לפני יצירת `pending_payment`.
 - **Idempotency ב-Webhook:** `POST /api/payments/webhook` מאמת חתימה; אם ההזמנה כבר `paid` מחזיר `200 OK` ללא שליחה חוזרת של מיילים.
 - **כשל מייל לא מפיל Webhook:** שגיאה בשליחה נרשמת ב-`email_*_status = 'failed'` ו-`email_last_error` ב-D1, ומוצגת באדמין.
-- **מיילים (ללקוח ולסטודיו):** ללא צירוף קבצי 20MB (Thumbnail + קישור `HMAC-SHA256` קצר-מועד ל-High-Res בלבד), וללא כפתור וואטסאפ.
+- **מיילים (ללקוח ולסטודיו):** `order_thumb` (JPEG דחוס, הרבה מתחת ל-100KB) מוטמע inline (`CID`) כדי שלא יישבר בעתיד; רק ה-High-Res (`display_object_key`) מקושר ב-URL חתום `HMAC-SHA256` ל-14 יום, ותמיד נגיש ב-`/admin`. לעולם לא מצרפים את קובץ המקור (עד 20MB). ללא כפתור וואטסאפ.
+- **ניקוי קבצים (שני מסלולים נפרדים, ללא סריקת `private-orders/`):**
+  - קבצים ב-`pending_uploads` שלא שויכו להזמנה ומעל 48 שעות — נמחקים.
+  - הזמנות `pending_payment` מעל 30 יום — `payment_status` עובר אטומית ל-`cancelled` וקבצי `raw` / `display` / `thumb` שלהן נמחקים (עם ניסיון חוזר אם המחיקה נכשלה).

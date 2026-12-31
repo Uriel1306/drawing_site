@@ -1,0 +1,9 @@
+# Local-only dummy values. Never reuse them in production.
+# The password behind ADMIN_PASSWORD_HASH is: local-dev-only-password
+ENVIRONMENT=local
+ADMIN_EMAIL=admin@example.test
+ADMIN_PASSWORD_HASH=pbkdf2-sha256:100000:i+SOgNYHORflzWbZkfHRdA==:mjBv5mk460kTuvAiAT5yt465Y4HEq5dkirQGHNk5Ohw=
+SESSION_SECRET=local-only-session-secret-not-for-production
+WEBHOOK_SECRET=local-only-webhook-secret-not-for-production
+MEDIA_SIGNING_SECRET=local-only-media-secret-not-for-production
+PUBLIC_BASE_URL=http://localhost:5173

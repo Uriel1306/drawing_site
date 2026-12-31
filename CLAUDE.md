@@ -13,7 +13,7 @@
   - Phase 2 (HEIC + MediaPipe): `vercel-react-best-practices` + `playwright` MCP (console, memory & upload verification).
   - Phase 3 (Storefront UI, RTL, `ConfirmDialog`): `frontend-design`, `web-design-guidelines`, `vercel-composition-patterns`, `vercel-react-best-practices` + `playwright` MCP (`390px` & `1440px`).
   - Phase 4 (Checkout, Webhook, Adapters): `cloudflare`, `vercel-react-best-practices` + `playwright` MCP.
-  - Phase 5 (`/admin` 4 tabs): `cloudflare`, `vercel-composition-patterns`, `web-design-guidelines` + `playwright` MCP.
+  - Phase 5 (`/admin` 4 tabs): `cloudflare`, `frontend-design`, `vercel-composition-patterns`, `web-design-guidelines` + `playwright` MCP.
 - **RTL & Accessibility:** Use Tailwind logical properties only (`ms-`, `me-`, `ps-`, `pe-`, `text-start`, `start-`, `end-`). Wrap numbers, `₪` prices, dimensions (`A4`, `13×18`), phones, order IDs, and emails in `dir="ltr" tabular-nums`. Always use the shared accessible `ConfirmDialog` instead of `window.confirm`.
 - **Completion Report & Handoff:** At the end of every Phase:
   1. Run the Phase's verification command.
